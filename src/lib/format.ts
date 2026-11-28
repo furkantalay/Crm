@@ -22,6 +22,9 @@ export function monthStartIst(): string {
   return todayIst().slice(0, 8) + "01";
 }
 
+/** Kişinin ekranda görünen statüsü: özel statü varsa o, yoksa rol adı. */
+export const statusLabel = (p: { role: string; title?: string | null }) => p.title?.trim() || roleLabel[p.role] || p.role;
+
 export const roleLabel: Record<string, string> = {
   admin: "Admin",
   yonetici: "Yönetici",

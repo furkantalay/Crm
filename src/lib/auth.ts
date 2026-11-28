@@ -10,6 +10,7 @@ export type Me = {
   full_name: string;
   username: string;
   role: Role;
+  title: string | null;
   auto_logout_enabled: boolean;
   auto_logout_minutes: number | null;
   company: { name: string; default_logout_minutes: number; settings: Record<string, unknown> | null };
@@ -22,7 +23,7 @@ export const getMe = cache(async (): Promise<Me> => {
   if (!user) redirect("/giris");
   const { data } = await supabase
     .from("profiles")
-    .select("id, company_id, full_name, username, role, auto_logout_enabled, auto_logout_minutes, company:companies(name, default_logout_minutes, settings)")
+    .select("id, company_id, full_name, username, role, title, auto_logout_enabled, auto_logout_minutes, company:companies(name, default_logout_minutes, settings)")
     .eq("id", user.id)
     .single();
   if (!data) redirect("/cikis");

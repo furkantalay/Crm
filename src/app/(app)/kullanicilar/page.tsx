@@ -1,10 +1,10 @@
 import { requirePerm, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { dateTime, roleLabel } from "@/lib/format";
+import { dateTime, roleLabel, statusLabel } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { createUser, passwordLink, setUserActive, updateUser } from "./actions";
 
-type P = { id: string; full_name: string; username: string; role: string; is_active: boolean; auto_logout_enabled: boolean;
+type P = { id: string; full_name: string; username: string; role: string; title: string | null; is_active: boolean; auto_logout_enabled: boolean;
   auto_logout_minutes: number | null; last_seen_at: string | null; created_at: string; creator: { full_name: string } | null };
 
 function isOnline(v: string | null) {
@@ -15,7 +15,7 @@ export default async function UsersPage() {
   const me = await requireRole(["admin", "yonetici"]); await requirePerm("users");
   const supabase = await createClient();
   const [{ data, error }, { data: company }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, username, role, is_active, auto_logout_enabled, auto_logout_minutes, last_seen_at, created_at, creator:profiles!created_by(full_name)")
+    supabase.from("profiles").select("id, full_name, username, role, title, is_active, auto_logout_enabled, auto_logout_minutes, last_seen_at, created_at, creator:profiles!created_by(full_name)")
       .order("is_active", { ascending: false }).order("role").order("full_name"),
     supabase.from("companies").select("default_logout_minutes").single(),
   ]);
@@ -54,7 +54,7 @@ export default async function UsersPage() {
               <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
                 <b className="text-base">{u.full_name}</b>
                 <span className="text-slate-500">@{u.username}</span>
-                <span className="pill">{roleLabel[u.role]}</span>
+                <span className="pill">{statusLabel(u)}</span>{u.title && <span className="text-xs text-slate-500">(yetki: {roleLabel[u.role]})</span>}
                 {u.is_active ? (isOnline(u.last_seen_at) ? <span className="pill bg-green-100 text-green-800">Aktif</span> : <span className="pill">Beklemede / Offline</span>)
                   : <span className="pill bg-red-100 text-red-800">Pasif</span>}
                 <span className="text-xs text-slate-500">Son görülme: {dateTime(u.last_seen_at)} · Ekleyen: {u.creator?.full_name ?? "Sistem / Eski kayıt"}</span>
@@ -63,10 +63,11 @@ export default async function UsersPage() {
                 <div className="grid gap-3 lg:grid-cols-3">
                   <ActionForm action={updateUser} submitLabel="Kaydet" resetOnSuccess={false} className="space-y-2 lg:col-span-2">
                     <input type="hidden" name="id" value={u.id} />
-                    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
                       <input name="full_name" defaultValue={u.full_name} className="input" />
                       <select name="role" defaultValue={u.role} className="input" disabled={u.id === me.id}>
                         {roles.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                      <input name="title" defaultValue={u.title ?? ""} placeholder="Statü (boş: rol adı)" maxLength={40} className="input" />
                       <input name="auto_logout_minutes" defaultValue={u.auto_logout_minutes ?? ""} placeholder="Süre (dk)" inputMode="numeric" className="input" />
                       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="auto_logout_enabled" value="1" defaultChecked={u.auto_logout_enabled} /> Otomatik çıkış</label>
                     </div>

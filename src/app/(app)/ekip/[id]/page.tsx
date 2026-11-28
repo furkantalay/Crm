@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { date, roleLabel, tl, todayIst } from "@/lib/format";
+import { date, statusLabel, tl, todayIst } from "@/lib/format";
 import AutoRefresh from "@/components/AutoRefresh";
 import { ago, appState, duration, gapCls, statusOf, timeIst, type TeamRow } from "@/lib/team";
 import { callDur } from "@/lib/calls";
@@ -38,7 +38,7 @@ export default async function TeamMemberPage({ params, searchParams }: { params:
   const day = sp.gun && /^\d{4}-\d{2}-\d{2}$/.test(sp.gun) ? sp.gun : today;
   const isToday = day === today;
 
-  const { data: person } = await supabase.from("profiles").select("id, full_name, role").eq("id", id).maybeSingle();
+  const { data: person } = await supabase.from("profiles").select("id, full_name, role, title").eq("id", id).maybeSingle();
   if (!person) notFound();
 
   const week = Array.from({ length: 7 }, (_, i) => shiftDay(day, -i));
@@ -72,7 +72,7 @@ export default async function TeamMemberPage({ params, searchParams }: { params:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">{person.full_name}</h1>
-          <div className="text-sm text-slate-500">{roleLabel[person.role]} · {date(day)}{isToday && " (bugün)"}</div>
+          <div className="text-sm text-slate-500">{statusLabel(person)} · {date(day)}{isToday && " (bugün)"}</div>
         </div>
         <div className="flex items-center gap-2">
           <Link href={`/ekip/${id}?gun=${shiftDay(day, -1)}`} className="btn-light">← Önceki gün</Link>

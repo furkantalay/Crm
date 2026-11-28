@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { can, getMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { dateTime, roleLabel } from "@/lib/format";
+import { dateTime, statusLabel } from "@/lib/format";
 import NavLinks from "@/components/NavLinks";
 import IdleLogout from "@/components/IdleLogout";
 import NotificationWatcher from "@/components/NotificationWatcher";
@@ -67,7 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/bildirimler" title="Bildirimler" className="text-slate-300 hover:text-white">
               🔔 {unread ? <span className="rounded-full bg-red-500 px-1.5 text-xs text-white">{unread}</span> : 0}
             </Link>
-            <span className="hidden text-slate-300 sm:inline">{me.full_name} / {roleLabel[me.role]}</span>
+            <span className="hidden text-slate-300 sm:inline">{me.full_name} / {statusLabel(me)}</span>
             <a href="/cikis" className="text-slate-300 hover:text-white">Çıkış</a>
           </div>
         </div>

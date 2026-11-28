@@ -62,6 +62,7 @@ export async function updateUser(_: S, f: FormData): Promise<S> {
   const { error } = await supabase.from("profiles").update({
     full_name: formStr(f, "full_name") ?? undefined,
     ...(role ? { role } : {}),
+    title: formStr(f, "title")?.slice(0, 40) || null,
     auto_logout_enabled: f.get("auto_logout_enabled") === "1",
     auto_logout_minutes: formNum(f, "auto_logout_minutes"),
   }).eq("id", id);

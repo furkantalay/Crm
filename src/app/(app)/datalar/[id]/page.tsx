@@ -237,7 +237,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
           <div className="card border-l-4 border-green-500">
             <h2 className="mb-1 text-lg font-semibold">💳 Ödeme Bağlantısı</h2>
-            <p className="mb-3 text-xs text-slate-500">Müşteriye gönderilecek tek kullanımlık ödeme sayfası. Ödeme gelince satış bu karta kendiliğinden girilir, size bildirim düşer. <b>iyzico</b>: TL, taksit seçilebilir. <b>Stripe</b>: tek çekim, USD veya EUR; yurt dışı müşteriler için. Dövizli ödemeler satışa o günün TCMB kuruyla TL olarak girilir.</p>
+            <p className="mb-3 text-xs text-slate-500">Müşteriye gönderilecek tek kullanımlık ödeme sayfası. Ödeme gelince satış bu karta kendiliğinden girilir, size bildirim düşer. <b>iyzico</b>: TL, taksit seçilebilir. <b>Stripe</b>: tek çekim, müşteri tutarı TL görür (yurt dışı müşteri için USD/EUR de seçilebilir). Dövizli ödemeler satışa o günün TCMB kuruyla TL olarak girilir.</p>
             <ActionForm action={createPaymentLink} submitLabel="Bağlantı oluştur" className="space-y-3">
               <input type="hidden" name="customer_id" value={c.id} />
               <div className="grid grid-cols-2 gap-3">

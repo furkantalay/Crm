@@ -17,7 +17,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
-const CURRENCIES = ["USD", "EUR"];
+const CURRENCIES = ["TRY", "USD", "EUR"];
 
 async function db(path: string, init: RequestInit = {}) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { ...h, Prefer: "return=representation", ...(init.headers ?? {}) } });
@@ -109,8 +109,8 @@ Deno.serve(async (req) => {
 
     // create
     const customerId = Number(body.customer_id);
-    const currency = String(body.currency ?? "USD").toUpperCase();
-    if (!CURRENCIES.includes(currency)) return json({ error: "Stripe için para birimi USD veya EUR olmalı." }, 400);
+    const currency = String(body.currency ?? "TRY").toUpperCase();
+    if (!CURRENCIES.includes(currency)) return json({ error: "Para birimi TRY, USD veya EUR olmalı." }, 400);
     const amount = Math.round(Number(body.amount) * 100) / 100;
     if (!customerId || !(amount > 0)) return json({ error: "Tutar gerekli." }, 400);
     if (amount > (currency === "TRY" ? 500000 : 20000)) return json({ error: "Tutar çok yüksek." }, 400);

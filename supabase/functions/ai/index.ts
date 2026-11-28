@@ -171,11 +171,13 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
       const question = String(body.question ?? "").slice(0, 1000).trim() || null;
       const [f] = await rpc("ai_features", { p_ids: [id] });
       const products = await db(`products?company_id=eq.${vis[0].company_id}&is_active=eq.true&select=name,kind,includes,list_price&order=sort_order`);
+      const [co] = await db(`companies?id=eq.${vis[0].company_id}&select=settings`);
+      const voice = String(co?.settings?.coach_voice ?? "").slice(0, 6000).trim();
       const prev = await db(`sales_coach?customer_id=eq.${id}&select=mode,advice,created_at&order=created_at.desc&limit=1`);
       const now = new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       const input = { mode, simdi: now, data: f, urunler: products, satiscinin_sorusu: question,
         onceki_tavsiye: prev[0] ? { mode: prev[0].mode, hedef: prev[0].advice?.hedef, kapanis: prev[0].advice?.kapanis } : null };
-      const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}`, JSON.stringify(input), 1800, { name: "save_coach", schema: COACH_SCHEMA });
+      const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}${voice ? `\n\nŞİRKETİN SATIŞ DİLİ VE FELSEFESİ (tüm önerilerde buna uy):\n${voice}` : ""}`, JSON.stringify(input), 1800, { name: "save_coach", schema: COACH_SCHEMA });
       if (!r?.acilis) throw new Error("Yapay zekâ yanıtı okunamadı");
       const [row] = await db("sales_coach", { method: "POST", headers: { Prefer: "return=representation" },
         body: JSON.stringify({ company_id: vis[0].company_id, customer_id: id, user_id: me.id, mode, question, advice: r }) });

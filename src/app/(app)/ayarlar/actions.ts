@@ -73,3 +73,15 @@ export async function saveTarget(_: S, f: FormData): Promise<S> {
   revalidatePath("/ayarlar");
   return { ok: "Kaydedildi." };
 }
+
+export async function saveCoachVoice(_: S, f: FormData): Promise<S> {
+  const me = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const voice = String(f.get("coach_voice") ?? "").slice(0, 6000).trim();
+  const { data: co } = await supabase.from("companies").select("settings").eq("id", me.company_id).single();
+  const settings = { ...(co?.settings ?? {}), coach_voice: voice };
+  const { error } = await supabase.from("companies").update({ settings }).eq("id", me.company_id);
+  if (error) return { error: "Kaydedilemedi: " + error.message };
+  revalidatePath("/ayarlar");
+  return { ok: "Kaydedildi. Satış koçu bir sonraki öneriden itibaren bu dili kullanır." };
+}

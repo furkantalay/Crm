@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, PERMS, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ActionForm from "@/components/ActionForm";
-import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget } from "./actions";
+import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice } from "./actions";
 
 const CATS: Record<string, string> = {
   data_type: "Data tipleri", contact_status: "Görüşme durumları", sale_source: "Satış kaynakları",
@@ -31,6 +31,16 @@ export default async function SettingsPage() {
           </ActionForm>
         ) : <p className="text-sm">Genel süre: <b>{company?.default_logout_minutes} dk</b> (yalnız admin değiştirebilir)</p>}
       </div>
+
+      {me.role === "admin" && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">🎯 Satış koçunun dili</h2>
+          <p className="mb-3 text-sm text-slate-600">Satış koçu satışçılara önerilerini bu felsefe ve konuşma tarzıyla verir: ne sattığınız, hangi argümanları kullandığınız, nasıl konuştuğunuz. Değiştirdiğinizde bir sonraki öneriden itibaren geçerli olur.</p>
+          <ActionForm action={saveCoachVoice} submitLabel="Kaydet" resetOnSuccess={false} className="space-y-2">
+            <textarea name="coach_voice" rows={14} className="input font-mono text-xs" defaultValue={String((me.company?.settings as Record<string, unknown> | null)?.coach_voice ?? "")} placeholder="Ör: Kişinin reklamlarını kimseye ihtiyacı kalmadan kendisinin yönetmesini satıyoruz..." />
+          </ActionForm>
+        </div>
+      )}
 
       {me.role === "admin" && (
         <div className="card">

@@ -5,7 +5,7 @@
 //  action "assistant" (oturum, admin/yönetici): { text, people } → serbest metni görevlere/notlara böler
 //  action "summary" (oturum): { customer_id } → not geçmişi özeti + puan + sonraki adım (yalnızca datayı görebilen kullanıcı)
 //  action "coach"   (oturum): { customer_id, mode: "pre"|"post", question? } → satış koçu tavsiyesi (sales_coach tablosuna kaydedilir)
-// Modele ad, telefon, e-posta GÖNDERİLMEZ.
+// Modele soyad, telefon, e-posta GÖNDERİLMEZ (koçta yalnız hitap için ilk ad gider).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -85,10 +85,15 @@ Kurallar:
 - Baskı, yalan, sahte aciliyet önerme. "Aramayın", "istemiyor" gibi notlar varsa bunu saygıyla belirt ve aramamayı öner.
 - satiscinin_sorusu doluysa "cevap" alanı ZORUNLU: önce o soruya doğrudan, söylenecek cümlelerle cevap ver.
 - Metinlerde alan adlarını (sorun_ihtiyac, notlar vb.) ve teknik terimleri yazma; "lead" yerine "kişi" de.
+- Aşağıda "ŞİRKETİN SATIŞ DİLİ VE FELSEFESİ" verildiyse oradaki konumlandırma ve argümanlar ZORUNLUDUR; onlarla çelişen hiçbir cümle kurma.
+- KİŞİYE ÖZEL OL, GENEL KONUŞMA: kişinin sektörüne, işine, şehrine ve sorusuna göre konuş. O sektörde Meta reklamlarının somut olarak nasıl müşteri/satış getirdiğini sektörün kendi diliyle örneklendir (ör. kuaförde randevu ve yakın çevre hedefleme, giyimde yeni sezon ürünü ve tekrar satış, klinikte güven ve önce-sonra içerikleri). Şehir bilgisini doğal biçimde kullan.
+- Hitap: ilk_ad varsa "[ilk_ad] hanım/bey" diye hitap et (adın kadın/erkek adı olduğuna göre); emin değilsen sadece adını kullan. Tavsiyeyi cinsiyete göre kalıplaştırma.
+- Başarı örnekleri: YALNIZCA basari_hikayeleri listesindeki gerçek öğrencileri kullan, en çok eşleşeni seç ve kim olduğunu/ne başardığını listede yazdığı kadarıyla söyle. Listede yoksa ya da hiç eşleşmiyorsa ASLA öğrenci, isim, rakam veya sonuç uydurma; bunun yerine benzer_ogrenci_sayilari'ndaki gerçek sayıları kullan (sıfırdan büyükse), o da yoksa örnek verme. "ornek" alanına seçtiğin örneği yaz.
 - mode "pre": aramadan önce hazırlık. mode "post": son görüşme notuna göre bir sonraki arama stratejisi ve zamanı.
 Alanlar: ozet (1-2 cümle, kim ve ne istiyor / nerede kalındı), hedef (bu aramanın tek hedefi), acilis (ilk söylenecek cümle),
 sorular (2-4 keşif sorusu), urun {ad, neden}, itirazlar (en olası 2-3 itiraz ve cevabı), kapanis (görüşmeyi bağlayan cümle / sonraki adım),
-sonraki_arama (yalnız post: ne zaman ve neden), dikkat (tek uyarı), cevap (yalnız satışçı soru sorduysa). save_coach aracıyla kaydet.`;
+sonraki_arama (yalnız post: ne zaman ve neden), dikkat (tek uyarı), cevap (yalnız satışçı soru sorduysa),
+sektor_ipucu (bu sektörde reklamın nasıl satış getirdiğine dair kişiye söylenecek 1-2 somut cümle), ornek (gerçek başarı hikâyesi ya da gerçek sayı; yoksa boş). save_coach aracıyla kaydet.`;
 const COACH_SCHEMA = {
   type: "object",
   properties: {
@@ -97,8 +102,9 @@ const COACH_SCHEMA = {
     urun: { type: "object", properties: { ad: { type: "string" }, neden: { type: "string" } } },
     itirazlar: { type: "array", items: { type: "object", properties: { itiraz: { type: "string" }, cevap: { type: "string" } }, required: ["itiraz", "cevap"] } },
     kapanis: { type: "string" }, sonraki_arama: { type: "string" }, dikkat: { type: "string" }, cevap: { type: "string" },
+    sektor_ipucu: { type: "string" }, ornek: { type: "string" },
   },
-  required: ["ozet", "hedef", "acilis", "sorular", "itirazlar", "kapanis"],
+  required: ["ozet", "hedef", "acilis", "sorular", "itirazlar", "kapanis", "sektor_ipucu"],
 };
 
 async function score(ids: number[]) {
@@ -163,7 +169,7 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
       if (!me) return json({ error: "Oturum gerekli." }, 401);
       const id = Number(body.customer_id);
       const mode = body.mode === "post" ? "post" : "pre";
-      const cr = await fetch(`${URL_}/rest/v1/customers?id=eq.${id}&select=id,company_id`, {
+      const cr = await fetch(`${URL_}/rest/v1/customers?id=eq.${id}&select=id,company_id,full_name,sector,city`, {
         headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? KEY, Authorization: `Bearer ${me.jwt}` },
       });
       const vis = cr.ok ? await cr.json() : [];
@@ -174,11 +180,30 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
       const [co] = await db(`companies?id=eq.${vis[0].company_id}&select=settings`);
       const voice = String(co?.settings?.coach_voice ?? "").slice(0, 6000).trim();
       const prev = await db(`sales_coach?customer_id=eq.${id}&select=mode,advice,created_at&order=created_at.desc&limit=1`);
+      // Kişiselleştirme: yalnız ilk ad (hitap için), sektör/şehir eşleşen gerçek başarı hikâyeleri, gerçek satış sayıları
+      const firstName = String(vis[0].full_name ?? "").trim().split(/\s+/)[0]?.slice(0, 30) || null;
+      const peers = await rpc("coach_peer_stats", { p_customer: id });
+      const allStories = await db(`success_stories?company_id=eq.${vis[0].company_id}&is_active=eq.true&select=student,sector,city,story,result&order=created_at.desc&limit=300`);
+      const norm = (x: unknown) => String(x ?? "").toLocaleLowerCase("tr").trim();
+      const words = new Set([norm(vis[0].sector), norm(peers?.sektor_grubu)].join(" ").split(/[^\p{L}]+/u).filter((w) => w.length > 2));
+      const myCity = norm(vis[0].city);
+      const stories = (allStories as any[]).map((st) => {
+        const sw = norm(st.sector).split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+        const sec = sw.some((w) => words.has(w) || [...words].some((m) => m.startsWith(w.slice(0, 5)) || w.startsWith(m.slice(0, 5))));
+        const city = !!myCity && norm(st.city) === myCity;
+        return { ...st, eslesme: sec && city ? "ayni sektor ve sehir" : sec ? "ayni sektor" : city ? "ayni sehir" : "genel", p: (sec ? 2 : 0) + (city ? 1 : 0) };
+      }).sort((x, y) => y.p - x.p).slice(0, 4).map(({ p: _p, ...rest }) => rest);
       const now = new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      const input = { mode, simdi: now, data: f, urunler: products, satiscinin_sorusu: question,
+      const input = { mode, simdi: now, data: f, ilk_ad: firstName, benzer_ogrenci_sayilari: peers, basari_hikayeleri: stories, urunler: products, satiscinin_sorusu: question,
         onceki_tavsiye: prev[0] ? { mode: prev[0].mode, hedef: prev[0].advice?.hedef, kapanis: prev[0].advice?.kapanis } : null };
-      const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}${voice ? `\n\nŞİRKETİN SATIŞ DİLİ VE FELSEFESİ (tüm önerilerde buna uy):\n${voice}` : ""}`, JSON.stringify(input), 1800, { name: "save_coach", schema: COACH_SCHEMA });
+      const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}${voice ? `\n\nŞİRKETİN SATIŞ DİLİ VE FELSEFESİ (tüm önerilerde buna uy):\n${voice}` : ""}`, JSON.stringify(input), 2500, { name: "save_coach", schema: question ? { ...COACH_SCHEMA, required: [...COACH_SCHEMA.required, "cevap"] } : COACH_SCHEMA });
       if (!r?.acilis) throw new Error("Yapay zekâ yanıtı okunamadı");
+      if (question && !String(r.cevap ?? "").trim()) {
+        // Model soruyu ayrıca cevaplamadıysa: kısa, şirket diline uygun doğrudan cevap
+        const a = await claude(`${COACH}${voice ? `\n\nŞİRKETİN SATIŞ DİLİ VE FELSEFESİ (buna kesin uy):\n${voice}` : ""}\n\nŞimdi SADECE satışçının sorusuna, telefonda söylenecek 2-4 cümleyle doğrudan cevap ver. Başka bir şey yazma.`,
+          JSON.stringify({ satiscinin_sorusu: question, data: f }), 500);
+        r.cevap = a.text.trim();
+      }
       const [row] = await db("sales_coach", { method: "POST", headers: { Prefer: "return=representation" },
         body: JSON.stringify({ company_id: vis[0].company_id, customer_id: id, user_id: me.id, mode, question, advice: r }) });
       return json({ ok: true, id: row?.id, advice: r });

@@ -4,7 +4,7 @@ import { dateTime } from "@/lib/format";
 export type CoachAdvice = {
   ozet?: string; hedef?: string; acilis?: string; sorular?: string[];
   urun?: { ad?: string; neden?: string }; itirazlar?: { itiraz: string; cevap: string }[];
-  kapanis?: string; sonraki_arama?: string; dikkat?: string; cevap?: string;
+  kapanis?: string; sonraki_arama?: string; dikkat?: string; cevap?: string; sektor_ipucu?: string; ornek?: string;
 };
 export type CoachRow = { mode: "pre" | "post"; question: string | null; advice: CoachAdvice; created_at: string };
 
@@ -29,6 +29,12 @@ export default function SalesCoach({ customerId, last, action }: { customerId: n
           {last?.question && <p className="rounded-lg bg-slate-50 p-2 text-slate-600"><span className="font-medium">Sorunuz:</span> {last.question}</p>}
           {a.cevap && <p className="rounded-lg bg-emerald-50 p-3 text-slate-800"><span className="font-semibold">Koçun cevabı:</span> {a.cevap}</p>}
           {a.ozet && <p className="text-slate-700">{a.ozet}</p>}
+          {(a.sektor_ipucu || a.ornek) && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {a.sektor_ipucu && <Box title="🏪 Sektörüne özel">{a.sektor_ipucu}</Box>}
+              {a.ornek && <Box title="🏆 Başarılı öğrenci örneği">{a.ornek}</Box>}
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             {a.hedef && <Box title="🎯 Bu aramanın hedefi">{a.hedef}</Box>}
             {a.sonraki_arama && <Box title="📅 Ne zaman aranmalı">{a.sonraki_arama}</Box>}

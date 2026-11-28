@@ -7,6 +7,7 @@ import { date, dateTime, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
+import PaymentProviderFields from "@/components/PaymentProviderFields";
 import { addInteraction, addSale, aiSummarize, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
@@ -236,18 +237,13 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
           <div className="card border-l-4 border-green-500">
             <h2 className="mb-1 text-lg font-semibold">💳 Ödeme Bağlantısı</h2>
-            <p className="mb-3 text-xs text-slate-500">Müşteriye gönderilecek tek kullanımlık ödeme sayfası. Ödeme gelince satış bu karta kendiliğinden girilir, size bildirim düşer. <b>iyzico</b>: TL, taksit seçilebilir. <b>Stripe</b>: tek çekim, USD/EUR/TL; yurt dışı kartlar için uygun. Dövizli ödemeler satışa o günün TCMB kuruyla TL olarak girilir.</p>
+            <p className="mb-3 text-xs text-slate-500">Müşteriye gönderilecek tek kullanımlık ödeme sayfası. Ödeme gelince satış bu karta kendiliğinden girilir, size bildirim düşer. <b>iyzico</b>: TL, taksit seçilebilir. <b>Stripe</b>: tek çekim, USD veya EUR; yurt dışı müşteriler için. Dövizli ödemeler satışa o günün TCMB kuruyla TL olarak girilir.</p>
             <ActionForm action={createPaymentLink} submitLabel="Bağlantı oluştur" className="space-y-3">
               <input type="hidden" name="customer_id" value={c.id} />
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="label">Ödeme sistemi</label>
-                  <select name="provider" className="input" defaultValue="iyzico"><option value="iyzico">iyzico (TL, taksitli)</option><option value="stripe">Stripe (tek çekim)</option></select></div>
-                <div><label className="label">Para birimi (Stripe)</label>
-                  <select name="currency" className="input" defaultValue="USD"><option value="USD">USD $</option><option value="EUR">EUR €</option><option value="TRY">TL ₺</option></select></div>
-                <div><label className="label">Tutar</label><input name="amount" inputMode="decimal" className="input" required /></div>
+                <PaymentProviderFields />
                 <div><label className="label">Açıklama (isteğe bağlı)</label><input name="description" className="input" placeholder="Boşsa seçilen eğitim" /></div>
               </div>
-              <p className="text-xs text-slate-500">iyzico seçiliyse tutar her zaman TL&apos;dir.</p>
               <div><label className="label">Eğitim / paket</label>
                 <div className="grid grid-cols-1 gap-1 rounded-lg border border-slate-200 p-2 text-sm md:grid-cols-2">
                   {(products ?? []).map((p) => (

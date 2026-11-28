@@ -4,6 +4,7 @@
 //  action "note"    (oturum): { customer_id, text, statuses } → sesli notu düzenli nota çevirir (durum, geri arama zamanı), puanı günceller
 //  action "assistant" (oturum, admin/yönetici): { text, people } → serbest metni görevlere/notlara böler
 //  action "summary" (oturum): { customer_id } → not geçmişi özeti + puan + sonraki adım (yalnızca datayı görebilen kullanıcı)
+//  action "eod_advice" (x-sync-token, gün sonu cron'u tetikler): { company_id, day, notify? } → kanıta dayalı yarın tavsiyeleri
 //  action "coach"   (oturum): { customer_id, mode: "pre"|"post", question? } → satış koçu tavsiyesi (sales_coach tablosuna kaydedilir)
 // Modele soyad, telefon, e-posta GÖNDERİLMEZ (koçta yalnız hitap için ilk ad gider).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -107,6 +108,37 @@ const COACH_SCHEMA = {
   required: ["ozet", "hedef", "acilis", "sorular", "itirazlar", "kapanis", "sektor_ipucu"],
 };
 
+
+const EOD = `Sen Dijital Bir Adam'ın satış operasyonu danışmanısın. Şirket işletme sahiplerine Meta reklam ve sosyal medyadan satış eğitimi satar;
+datalar reklam formlarından gelir, satışçılar telefonla arayıp satar. Patron Furkan Bey her akşam gün sonu raporunu okur.
+Görevin: verilen sayılara bakıp YARIN için en çok kâr/satış getirecek 3-5 tavsiye vermek.
+KESİN KURALLAR:
+- Her tavsiye verideki somut sayılara dayanmalı. "kanit" alanında karşılaştırmayı sayılarla yaz (bugün X, son 14 gün ortalaması Y; Zeynep E. 14 günde 9 satış, Aynur 5 satış gibi).
+- Verilmeyen hiçbir sayıyı, oranı, sektör istatistiğini UYDURMA. Genel geçer satış tavsiyesi ("motivasyonu artırın", "müşteriyi dinleyin") YASAK.
+- Küçük örneklemde (ör. 3-5 arama, 1-2 satış) kesin hüküm verme; "veri az" de ya da o konuyu atla.
+- Reklam "reklam_kaynak":"tahmini" ise reklam harcaması gerçek değil, aylık bütçe tahminidir; data başı maliyet yorumunu buna göre temkinli yap.
+- Arama sayıları sıfıra yakın ama satışlar varsa, ekip aramaları henüz bu sistemden yapmıyor olabilir; bunu çıkarım olarak açıkça belirt, ekibi suçlama.
+- Öncelik sırası: (1) parayı en çok etkileyen, (2) yarın sabah hemen yapılabilen. Her "yapilacak" kim, ne, ne zaman içeren tek somut adım olsun.
+- Tavsiyeler "sonraki_is_gunu" (adı "sonraki_is_gunu_adi") içindir; tarih ve gün adını bu alanlardan al, kendin hesaplama. Saatleri "mesai" aralığında ver.
+- Rapor günü "tahmini" reklam, kimsenin harcama girmediği anlamına gelir; "reklam girilmiş" deme.
+- Data türleri (Yeni Data, Anahat, Eski Data) datanın geldiği kanaldır. Dönüşüm farkını yorumlarken iki oranın yakınlığını ve örneklem büyüklüğünü dikkate al; küçük farkı büyük karar gibi sunma.
+- Metinlerde alan adlarını (ör. bugun_gelen_hic_aranmayan, reklam_kaynak) yazma; sade Türkçe kullan. Para "32.500 ₺" biçiminde.
+- Kişi adlarını verideki gibi kullan. Ton: dürüst, net, patrona rapor veren deneyimli müdür. Türkçe.
+- "genel": günün tek cümlelik değerlendirmesi (iyi mi kötü mü, neden).
+save_advice aracıyla kaydet.`;
+const EOD_SCHEMA = {
+  type: "object",
+  properties: {
+    genel: { type: "string" },
+    tavsiyeler: { type: "array", minItems: 1, maxItems: 5, items: { type: "object", properties: {
+      baslik: { type: "string" }, kanit: { type: "string" }, yapilacak: { type: "string" },
+      etki: { type: "string", enum: ["yüksek", "orta", "düşük"] },
+    }, required: ["baslik", "kanit", "yapilacak", "etki"] } },
+    veri_uyarisi: { type: "string" },
+  },
+  required: ["genel", "tavsiyeler"],
+};
+
 async function score(ids: number[]) {
   if (!ids.length) return 0;
   const feats = await rpc("ai_features", { p_ids: ids });
@@ -123,6 +155,19 @@ Deno.serve(async (req) => {
     if (!AI_KEY) return json({ error: "ANTHROPIC_API_KEY tanımlı değil." }, 500);
     const body = await req.json().catch(() => ({}));
     const action = body.action ?? "summary";
+
+    if (action === "eod_advice") {
+      const [ctrl] = await db("sync_control?name=eq.ai&select=token");
+      if (!ctrl || req.headers.get("x-sync-token") !== ctrl.token) return json({ error: "yetkisiz" }, 401);
+      const company = String(body.company_id ?? ""), day = String(body.day ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(company) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "geçersiz" }, 400);
+      const ctx = await rpc("eod_advice_context", { p_company: company, p_day: day });
+      const { input } = await claude(EOD, JSON.stringify(ctx), 2500, { name: "save_advice", schema: EOD_SCHEMA });
+      if (!input?.tavsiyeler?.length) return json({ error: "tavsiye üretilemedi" }, 502);
+      const advice = { ...input, olusturma: new Date().toISOString() };
+      const sent = await rpc("eod_advice_save", { p_company: company, p_day: day, p_advice: advice, p_notify: body.notify !== false });
+      return json({ ok: true, sent, advice });
+    }
 
     if (action === "ping" || action === "score") {
       const [ctrl] = await db("sync_control?name=eq.ai&select=token");

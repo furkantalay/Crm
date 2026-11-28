@@ -13,10 +13,14 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
   const { gun } = await searchParams;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(gun ?? "") ? gun! : todayIst();
   const supabase = await createClient();
-  const [{ data: r }, { data: past }] = await Promise.all([
+  const [{ data: r }, { data: past }, { data: adv }] = await Promise.all([
     supabase.rpc("end_of_day_report_view", { p_day: day }),
     supabase.from("daily_reports").select("day, data").order("day", { ascending: false }).limit(14),
+    supabase.from("daily_reports").select("advice").eq("day", day).maybeSingle(),
   ]);
+  type Advice = { genel?: string; veri_uyarisi?: string; tavsiyeler?: { baslik: string; kanit: string; yapilacak: string; etki: string }[] };
+  const advice = (adv?.advice ?? null) as Advice | null;
+  const items = ((me.company?.settings as Record<string, unknown> | null)?.monthly_fixed_items ?? []) as { ad: string; tutar: number }[];
   const rep = r as R | null;
   const fixed = Number((me.company?.settings as Record<string, unknown> | null)?.monthly_fixed_cost ?? 0);
   const prev = new Date(Date.parse(day) - 864e5).toISOString().slice(0, 10), next = new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10);
@@ -50,6 +54,26 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
             <Stat label="Giderler" value={tl(n(rep.gider_toplam))} />
             <Stat label="Kâr" value={tl(n(rep.kar))} sub={`ciro ${tl(n(rep.ciro))} − gider`} />
           </div>
+
+          {advice?.tavsiyeler?.length ? (
+            <div className="card space-y-3">
+              <h2 className="text-lg font-semibold">🧭 Yarın için tavsiyeler</h2>
+              {advice.genel && <p className="text-sm text-slate-700">{advice.genel}</p>}
+              <ol className="space-y-3">
+                {advice.tavsiyeler.map((t, i) => (
+                  <li key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span>{i + 1}. {t.baslik}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${t.etki === "yüksek" ? "bg-red-100 text-red-800" : t.etki === "orta" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>etki: {t.etki}</span>
+                    </div>
+                    <div className="mt-1 text-slate-600"><b>Kanıt:</b> {t.kanit}</div>
+                    <div className="mt-1"><b>Yapılacak:</b> {t.yapilacak}</div>
+                  </li>
+                ))}
+              </ol>
+              {advice.veri_uyarisi && <p className="text-xs text-slate-500">⚠️ {advice.veri_uyarisi}</p>}
+            </div>
+          ) : day < todayIst() ? null : <p className="text-sm text-slate-500">🧭 Tavsiyeler 20:30 raporuyla birlikte hazırlanır.</p>}
 
           <div className="grid gap-4 md:grid-cols-3">
             <div className="card text-sm">
@@ -88,6 +112,12 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
           <ActionForm action={saveFixedCost} submitLabel="Kaydet" resetOnSuccess={false} className="flex flex-wrap items-end gap-2">
             <div><label className="label">Aylık toplam (₺)</label><input name="monthly_fixed_cost" inputMode="numeric" defaultValue={fixed ? String(fixed) : ""} className="input w-40" placeholder="600000" /></div>
           </ActionForm>
+          {!!items.length && (
+            <div className="mt-3 space-y-0.5 text-sm">
+              {items.map((it) => <div key={it.ad} className="flex justify-between"><span>{it.ad}</span><b className={it.tutar < 0 ? "text-green-700" : ""}>{tl(it.tutar)}</b></div>)}
+              <div className="flex justify-between border-t border-slate-200 pt-1"><span>Net</span><b>{tl(items.reduce((a, b) => a + Number(b.tutar), 0))}</b></div>
+            </div>
+          )}
         </div>
       </div>
 

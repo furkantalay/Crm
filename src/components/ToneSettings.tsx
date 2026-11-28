@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { KIND_LABEL, TONES, playTone, setTone, toneFor, type NotifyKind, type ToneId } from "@/lib/tones";
 
-const KINDS: NotifyKind[] = ["odeme", "program", "genel"];
+const KINDS: NotifyKind[] = ["odeme", "program", "gorev", "genel"];
 
 /** Bildirim sesi seçimi (bu cihaz için). Seçilen ton CRM açıkken çalar. */
 export default function ToneSettings() {
   const [sel, setSel] = useState<Record<NotifyKind, ToneId> | null>(null);
-  useEffect(() => { setSel({ odeme: toneFor("odeme"), program: toneFor("program"), genel: toneFor("genel") }); }, []);
+  useEffect(() => { setSel({ odeme: toneFor("odeme"), program: toneFor("program"), gorev: toneFor("gorev"), genel: toneFor("genel") }); }, []);
   if (!sel) return null;
   const choose = (k: NotifyKind, id: ToneId) => { setTone(k, id); setSel({ ...sel, [k]: id }); playTone(id); };
 

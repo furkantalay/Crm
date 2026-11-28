@@ -41,3 +41,12 @@ export async function setTaskStatus(_: ActionState, form: FormData): Promise<Act
   revalidatePath("/asistan"); revalidatePath("/gorevler");
   return { ok: "Güncellendi." };
 }
+
+export async function reportTask(_: ActionState, form: FormData): Promise<ActionState> {
+  await getMe();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("task_report", { p_id: Number(form.get("id")), p_note: formStr(form, "note") });
+  if (error) return { error: error.message };
+  revalidatePath("/gorevler"); revalidatePath("/asistan");
+  return { ok: "Durum iletildi." };
+}

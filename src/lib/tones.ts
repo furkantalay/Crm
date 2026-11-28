@@ -1,6 +1,6 @@
 /** Bildirim sesleri: dosya gerektirmeden tarayıcıda sentezlenir (WebAudio). */
 export type ToneId = "zil" | "melodi" | "dikkat" | "kasa" | "bip" | "sessiz";
-export type NotifyKind = "genel" | "odeme" | "program";
+export type NotifyKind = "genel" | "odeme" | "program" | "gorev";
 
 export const TONES: { id: ToneId; label: string }[] = [
   { id: "zil", label: "🔔 Zil" },
@@ -15,12 +15,13 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   genel: "Genel bildirimler ve mesajlar",
   odeme: "Ödeme geldiğinde",
   program: "Günün programı ve hatırlatmalar",
+  gorev: "Görev takibi (30 dk'da bir)",
 };
 
-const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "dikkat" };
+const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "dikkat", gorev: "dikkat" };
 
 export function toneFor(kind: string): ToneId {
-  const k: NotifyKind = kind === "odeme" || kind === "program" ? kind : "genel";
+  const k: NotifyKind = kind === "odeme" || kind === "program" || kind === "gorev" ? kind : "genel";
   try { return (localStorage.getItem(`tone_${k}`) as ToneId) || DEFAULTS[k]; } catch { return DEFAULTS[k]; }
 }
 export function setTone(kind: NotifyKind, id: ToneId) { try { localStorage.setItem(`tone_${kind}`, id); } catch {} }

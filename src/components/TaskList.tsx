@@ -3,14 +3,16 @@ import ActionForm from "@/components/ActionForm";
 export type Task = {
   id: number; title: string; details: string | null; due_at: string | null; status: string; done_at: string | null;
   done_note: string | null; remind_count: number; created_at: string; created_by: string; assignee: string | null;
+  nag_minutes?: number | null; updates?: { at: string; note: string }[] | null;
   creator?: { full_name: string } | null; person?: { full_name: string } | null;
 };
 type Act = (s: { ok?: string; error?: string } | null, f: FormData) => Promise<{ ok?: string; error?: string } | null>;
 
 const fmt = (d: string) => new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default function TaskList({ tasks, action, showPerson, showCreator, empty }: {
-  tasks: Task[]; action: Act; showPerson?: boolean; showCreator?: boolean; empty?: string;
+export default function TaskList({ tasks, action, report, asAssignee, meId, showPerson, showCreator, empty }: {
+  tasks: Task[]; action: Act; report?: Act; asAssignee?: boolean; meId?: string;
+  showPerson?: boolean; showCreator?: boolean; empty?: string;
 }) {
   if (!tasks.length) return <p className="p-4 text-sm text-slate-500">{empty ?? "Kayıt yok."}</p>;
   const now = Date.now();
@@ -18,23 +20,27 @@ export default function TaskList({ tasks, action, showPerson, showCreator, empty
     <ul className="divide-y divide-slate-100">
       {tasks.map((t) => {
         const late = t.status === "acik" && t.due_at && new Date(t.due_at).getTime() < now;
+        // Başkasının verdiği iş: alan kişi açıklama yazmadan kapatamaz, iptal edemez.
+        const fromOther = !!asAssignee && !!meId && t.created_by !== meId;
+        const updates = (t.updates ?? []).slice(-3).reverse();
         return (
-          <li key={t.id} className={`flex flex-wrap items-start gap-3 px-4 py-3 ${t.status !== "acik" ? "opacity-60" : ""}`}>
-            <div className="min-w-0 flex-1">
-              <div className={`font-medium ${t.status === "yapildi" ? "line-through" : ""}`}>{t.title}</div>
-              {t.details && <div className="text-sm text-slate-600">{t.details}</div>}
-              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
-                {showPerson && <span>👤 {t.person?.full_name ?? "Ben"}</span>}
-                {showCreator && t.creator && <span>Veren: {t.creator.full_name}</span>}
-                {t.due_at && <span className={late ? "font-semibold text-red-600" : ""}>⏰ {fmt(t.due_at)}{late ? " · gecikti" : ""}</span>}
-                {t.remind_count > 0 && t.status === "acik" && <span>🔔 {t.remind_count} kez hatırlatıldı</span>}
-                {t.status === "yapildi" && t.done_at && <span className="text-green-700">✅ {fmt(t.done_at)}{t.done_note ? ` · ${t.done_note}` : ""}</span>}
-                {t.status === "iptal" && <span>İptal</span>}
+          <li key={t.id} className={`px-4 py-3 ${t.status !== "acik" ? "opacity-70" : ""}`}>
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <div className={`font-medium ${t.status === "yapildi" ? "line-through" : ""}`}>{t.title}</div>
+                {t.details && <div className="text-sm text-slate-600">{t.details}</div>}
+                <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                  {showPerson && <span>👤 {t.person?.full_name ?? "Ben"}</span>}
+                  {showCreator && t.creator && <span>Veren: {t.creator.full_name}</span>}
+                  {t.due_at && <span className={late ? "font-semibold text-red-600" : ""}>⏰ {fmt(t.due_at)}{late ? " · gecikti" : ""}</span>}
+                  {t.nag_minutes && t.status === "acik" && <span className="font-medium text-amber-700">⏱️ {t.nag_minutes} dk&apos;da bir takipte</span>}
+                  {t.remind_count > 0 && t.status === "acik" && <span>🔔 {t.remind_count} kez soruldu</span>}
+                  {t.status === "yapildi" && t.done_at && <span className="text-green-700">✅ {fmt(t.done_at)}</span>}
+                  {t.status === "iptal" && <span>İptal</span>}
+                </div>
               </div>
-            </div>
-            <div className="flex flex-wrap items-start gap-2">
-              {t.status === "acik" ? (
-                <>
+              {t.status === "acik" && !fromOther && (
+                <div className="flex flex-wrap items-start gap-2">
                   <ActionForm action={action} submitLabel="✅ Yapıldı" className="flex items-start gap-2" resetOnSuccess={false}>
                     <input type="hidden" name="id" value={t.id} />
                     <input type="hidden" name="status" value="yapildi" />
@@ -44,14 +50,44 @@ export default function TaskList({ tasks, action, showPerson, showCreator, empty
                     <input type="hidden" name="id" value={t.id} />
                     <input type="hidden" name="status" value="iptal" />
                   </ActionForm>
-                </>
-              ) : (
+                </div>
+              )}
+              {t.status !== "acik" && !fromOther && (
                 <ActionForm action={action} submitLabel="Geri aç" resetOnSuccess={false}>
                   <input type="hidden" name="id" value={t.id} />
                   <input type="hidden" name="status" value="acik" />
                 </ActionForm>
               )}
             </div>
+
+            {t.status === "yapildi" && t.done_note && (
+              <div className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">
+                <span className="font-semibold">Açıklama:</span> {t.done_note}
+              </div>
+            )}
+            {updates.length > 0 && (
+              <ul className="mt-2 space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                {updates.map((u, i) => (
+                  <li key={i}><span className="text-xs text-slate-500">💬 {fmt(u.at)}</span> {u.note}</li>
+                ))}
+              </ul>
+            )}
+
+            {t.status === "acik" && fromOther && (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <ActionForm action={action} submitLabel="✅ Yapıldı, açıklamayı gönder" className="flex flex-col gap-2">
+                  <input type="hidden" name="id" value={t.id} />
+                  <input type="hidden" name="status" value="yapildi" />
+                  <textarea name="note" required minLength={10} rows={2} placeholder="Ne yaptın? (zorunlu, görevi verene gider)" className="input text-sm" />
+                </ActionForm>
+                {report && (
+                  <ActionForm action={report} submitLabel="💬 Durum bildir" className="flex flex-col gap-2">
+                    <input type="hidden" name="id" value={t.id} />
+                    <textarea name="note" required minLength={5} rows={2} placeholder="Bitmediyse ne aşamada, ne zaman biter?" className="input text-sm" />
+                  </ActionForm>
+                )}
+              </div>
+            )}
           </li>
         );
       })}

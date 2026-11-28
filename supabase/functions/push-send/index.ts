@@ -39,7 +39,7 @@ async function sendTo(userIds: string[], payload: { title: string; body: string;
   if (!userIds.length) return { sent: 0, removed: 0 };
   await vapid();
   const subs: Sub[] = await db(`push_subscriptions?user_id=in.(${userIds.join(",")})&select=id,endpoint,p256dh,auth,fail_count`);
-  const data = JSON.stringify({ title: clip(payload.title, 120), body: clip(payload.body, payload.sticky ? 600 : 240), url: payload.url, tag: payload.tag, sticky: !!payload.sticky, kind: payload.kind ?? "genel" });
+  const data = JSON.stringify({ title: clip(payload.title, 120), body: clip(payload.body, payload.sticky || payload.kind === "rapor" ? 600 : 240), url: payload.url, tag: payload.tag, sticky: !!payload.sticky, kind: payload.kind ?? "genel" });
   let sent = 0, removed = 0;
   await Promise.all(subs.map(async (s) => {
     try {

@@ -88,7 +88,7 @@ Kurallar:
 - Aşağıda "ŞİRKETİN SATIŞ DİLİ VE FELSEFESİ" verildiyse oradaki konumlandırma ve argümanlar ZORUNLUDUR; onlarla çelişen hiçbir cümle kurma.
 - KİŞİYE ÖZEL OL, GENEL KONUŞMA: kişinin sektörüne, işine, şehrine ve sorusuna göre konuş. O sektörde Meta reklamlarının somut olarak nasıl müşteri/satış getirdiğini sektörün kendi diliyle örneklendir (ör. kuaförde randevu ve yakın çevre hedefleme, giyimde yeni sezon ürünü ve tekrar satış, klinikte güven ve önce-sonra içerikleri). Şehir bilgisini doğal biçimde kullan.
 - Hitap: ilk_ad varsa "[ilk_ad] hanım/bey" diye hitap et (adın kadın/erkek adı olduğuna göre); emin değilsen sadece adını kullan. Tavsiyeyi cinsiyete göre kalıplaştırma.
-- Başarı örnekleri: YALNIZCA basari_hikayeleri listesindeki gerçek öğrencileri kullan, en çok eşleşeni seç ve kim olduğunu/ne başardığını listede yazdığı kadarıyla söyle. Listede yoksa ya da hiç eşleşmiyorsa ASLA öğrenci, isim, rakam veya sonuç uydurma; bunun yerine benzer_ogrenci_sayilari'ndaki gerçek sayıları kullan (sıfırdan büyükse), o da yoksa örnek verme. "ornek" alanına seçtiğin örneği yaz.
+- Başarı örnekleri: YALNIZCA basari_hikayeleri listesindeki gerçek öğrencileri kullan, en çok eşleşeni seç ve kim olduğunu/ne başardığını listede yazdığı kadarıyla söyle. Listede yoksa ya da hiç eşleşmiyorsa ASLA öğrenci, isim, rakam veya sonuç uydurma; bunun yerine benzer_ogrenci_sayilari listesindeki cümleleri AYNEN (sayıyı ve kapsamı değiştirmeden) kullan, o da boşsa örnek verme. Görüşme geçmişini notlarda yazandan fazla gösterme (telefonla konuşulmadıysa "konuşmuştuk" deme). "ornek" alanına seçtiğin örneği yaz.
 - mode "pre": aramadan önce hazırlık. mode "post": son görüşme notuna göre bir sonraki arama stratejisi ve zamanı.
 Alanlar: ozet (1-2 cümle, kim ve ne istiyor / nerede kalındı), hedef (bu aramanın tek hedefi), acilis (ilk söylenecek cümle),
 sorular (2-4 keşif sorusu), urun {ad, neden}, itirazlar (en olası 2-3 itiraz ve cevabı), kapanis (görüşmeyi bağlayan cümle / sonraki adım),
@@ -194,7 +194,14 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
         return { ...st, eslesme: sec && city ? "ayni sektor ve sehir" : sec ? "ayni sektor" : city ? "ayni sehir" : "genel", p: (sec ? 2 : 0) + (city ? 1 : 0) };
       }).sort((x, y) => y.p - x.p).slice(0, 4).map(({ p: _p, ...rest }) => rest);
       const now = new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      const input = { mode, simdi: now, data: f, ilk_ad: firstName, benzer_ogrenci_sayilari: peers, basari_hikayeleri: stories, urunler: products, satiscinin_sorusu: question,
+      // Gerçek sayıları hazır cümleye çevir (model karıştırmasın); 3'ten küçük sayılar örnek olmaya değmez
+      const facts: string[] = [];
+      const cityName = String(vis[0].city ?? "").trim();
+      if ((peers?.ayni_grup_ve_sehirden ?? 0) >= 3) facts.push(`${cityName} şehrinden ve ${peers.sektor_grubu} sektöründen ${peers.ayni_grup_ve_sehirden} kişi eğitim aldı.`);
+      if ((peers?.ayni_sektor_grubundan_egitim_alan ?? 0) >= 3) facts.push(`${peers.sektor_grubu} sektöründen (tüm şehirler) ${peers.ayni_sektor_grubundan_egitim_alan} kişi eğitim aldı.`);
+      else if ((peers?.ayni_sektorden_egitim_alan ?? 0) >= 3) facts.push(`${vis[0].sector} sektöründen ${peers.ayni_sektorden_egitim_alan} kişi eğitim aldı.`);
+      if (cityName && (peers?.ayni_sehirden_egitim_alan ?? 0) >= 3) facts.push(`${cityName} şehrinden (tüm sektörler) ${peers.ayni_sehirden_egitim_alan} kişi eğitim aldı.`);
+      const input = { mode, simdi: now, data: f, ilk_ad: firstName, benzer_ogrenci_sayilari: facts, basari_hikayeleri: stories, urunler: products, satiscinin_sorusu: question,
         onceki_tavsiye: prev[0] ? { mode: prev[0].mode, hedef: prev[0].advice?.hedef, kapanis: prev[0].advice?.kapanis } : null };
       const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}${voice ? `\n\nŞİRKETİN SATIŞ DİLİ VE FELSEFESİ (tüm önerilerde buna uy):\n${voice}` : ""}`, JSON.stringify(input), 2500, { name: "save_coach", schema: question ? { ...COACH_SCHEMA, required: [...COACH_SCHEMA.required, "cevap"] } : COACH_SCHEMA });
       if (!r?.acilis) throw new Error("Yapay zekâ yanıtı okunamadı");

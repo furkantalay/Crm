@@ -7,8 +7,9 @@ import { date, dateTime, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
+import SalesCoach, { type CoachRow } from "@/components/SalesCoach";
 import PaymentProviderFields from "@/components/PaymentProviderFields";
-import { addInteraction, addSale, aiSummarize, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
+import { addInteraction, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
 import { addMeeting } from "../../toplantilar/actions";
@@ -21,7 +22,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { data: c } = await supabase.from("v_customer_list").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
 
-  const [{ data: raw }, { data: history }, { data: sales }, { data: lookups }, { data: products }, { data: sellers }, { data: calls }, { data: links }, { data: myRooms }, { data: ai }] = await Promise.all([
+  const [{ data: raw }, { data: history }, { data: sales }, { data: lookups }, { data: products }, { data: sellers }, { data: calls }, { data: links }, { data: myRooms }, { data: ai }, { data: coach }] = await Promise.all([
     supabase.from("customers").select("email, extra, created_at").eq("id", id).single(),
     supabase.from("interactions").select("id, note, channel, created_at, next_followup_at, user:profiles(full_name), status:lookups(label)")
       .eq("customer_id", id).order("created_at", { ascending: false }).limit(200),
@@ -35,6 +36,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       .eq("customer_id", id).order("created_at", { ascending: false }).limit(20),
     supabase.rpc("chat_my_rooms"),
     supabase.from("customer_ai").select("score, label, grp, reason, next_step, summary, scored_at, summarized_at").eq("customer_id", id).maybeSingle(),
+    supabase.from("sales_coach").select("mode, question, advice, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const L = (cat: string) => (lookups ?? []).filter((l) => l.category === cat);
   const extra = (raw?.extra ?? {}) as Record<string, string>;
@@ -77,6 +79,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </ActionForm>
         </div>
       </div>
+
+      <SalesCoach customerId={c.id} last={(coach as CoachRow | null) ?? null} action={coachAsk} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card space-y-2 text-sm">

@@ -1,0 +1,73 @@
+import ActionForm from "@/components/ActionForm";
+import { dateTime } from "@/lib/format";
+
+export type CoachAdvice = {
+  ozet?: string; hedef?: string; acilis?: string; sorular?: string[];
+  urun?: { ad?: string; neden?: string }; itirazlar?: { itiraz: string; cevap: string }[];
+  kapanis?: string; sonraki_arama?: string; dikkat?: string; cevap?: string;
+};
+export type CoachRow = { mode: "pre" | "post"; question: string | null; advice: CoachAdvice; created_at: string };
+
+type Action = (state: { ok?: string; error?: string } | null, form: FormData) => Promise<{ ok?: string; error?: string } | null>;
+
+/** Satış koçu: aramadan önce hazırlık + son görüşmeye göre sonraki arama önerisi. */
+export default function SalesCoach({ customerId, last, action }: { customerId: number; last: CoachRow | null; action: Action }) {
+  const a = last?.advice;
+  return (
+    <div className="card border-l-4 border-emerald-500">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">🎯 Satış koçu</h2>
+        {last && (
+          <span className="pill">
+            {last.mode === "post" ? "Son görüşmeye göre sonraki arama" : "Arama öncesi hazırlık"} · {dateTime(last.created_at)}
+          </span>
+        )}
+      </div>
+
+      {a ? (
+        <div className="space-y-3 text-sm">
+          {last?.question && <p className="rounded-lg bg-slate-50 p-2 text-slate-600"><span className="font-medium">Sorunuz:</span> {last.question}</p>}
+          {a.cevap && <p className="rounded-lg bg-emerald-50 p-3 text-slate-800"><span className="font-semibold">Koçun cevabı:</span> {a.cevap}</p>}
+          {a.ozet && <p className="text-slate-700">{a.ozet}</p>}
+          <div className="grid gap-3 md:grid-cols-2">
+            {a.hedef && <Box title="🎯 Bu aramanın hedefi">{a.hedef}</Box>}
+            {a.sonraki_arama && <Box title="📅 Ne zaman aranmalı">{a.sonraki_arama}</Box>}
+            {a.acilis && <Box title="💬 Açılış cümlesi"><span className="italic">&ldquo;{a.acilis}&rdquo;</span></Box>}
+            {a.urun?.ad && <Box title="📦 Önerilecek eğitim"><span className="font-medium">{a.urun.ad}</span>{a.urun.neden && <> — {a.urun.neden}</>}</Box>}
+          </div>
+          {!!a.sorular?.length && (
+            <div><div className="mb-1 font-semibold">❓ Sorulacak sorular</div>
+              <ul className="list-disc space-y-0.5 pl-5">{a.sorular.map((q, i) => <li key={i}>{q}</li>)}</ul></div>
+          )}
+          {!!a.itirazlar?.length && (
+            <div><div className="mb-1 font-semibold">🛡 Olası itirazlar</div>
+              <div className="space-y-2">{a.itirazlar.map((x, i) => (
+                <div key={i} className="rounded-lg border border-slate-200 p-2">
+                  <div className="text-slate-500">&ldquo;{x.itiraz}&rdquo;</div>
+                  <div className="mt-0.5">→ {x.cevap}</div>
+                </div>))}</div></div>
+          )}
+          {a.kapanis && <Box title="✅ Kapanış">{a.kapanis}</Box>}
+          {a.dikkat && <p className="text-amber-700">⚠️ {a.dikkat}</p>}
+          <p className="text-xs text-slate-400">Yapay zekâ önerisidir; fiyat ve kampanyaları her zaman güncel listeden söyleyin.</p>
+        </div>
+      ) : (
+        <p className="text-sm text-slate-500">Aramadan önce koçtan hazırlık alın. Görüşme notunu kaydettiğinizde koç bir sonraki arama için kendiliğinden öneri hazırlar.</p>
+      )}
+
+      <ActionForm action={action} submitLabel="🎯 Aramadan önce öneri al" className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+        <input type="hidden" name="customer_id" value={customerId} />
+        <textarea name="question" rows={2} className="input" placeholder="Koça sorun (isteğe bağlı): ör. &quot;Fiyatı yüksek buldu, ne diyeyim?&quot; ya da &quot;Kuaför, hangi eğitimi önereyim?&quot;" />
+      </ActionForm>
+    </div>
+  );
+}
+
+function Box({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg bg-slate-50 p-3">
+      <div className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</div>
+      <div className="text-slate-800">{children}</div>
+    </div>
+  );
+}

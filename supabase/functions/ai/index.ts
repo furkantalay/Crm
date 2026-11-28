@@ -4,6 +4,7 @@
 //  action "note"    (oturum): { customer_id, text, statuses } → sesli notu düzenli nota çevirir (durum, geri arama zamanı), puanı günceller
 //  action "assistant" (oturum, admin/yönetici): { text, people } → serbest metni görevlere/notlara böler
 //  action "summary" (oturum): { customer_id } → not geçmişi özeti + puan + sonraki adım (yalnızca datayı görebilen kullanıcı)
+//  action "coach"   (oturum): { customer_id, mode: "pre"|"post", question? } → satış koçu tavsiyesi (sales_coach tablosuna kaydedilir)
 // Modele ad, telefon, e-posta GÖNDERİLMEZ.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
@@ -74,6 +75,31 @@ label: 70+ "sıcak", 40-69 "ılık", altı "soğuk".
 group: sektörü kısa standart bir gruba indir (ör. "Güzellik & Estetik", "Sağlık & Klinik", "Diyet & Spor", "Emlak", "E-ticaret", "Eğitim & Danışmanlık", "Yeme-İçme", "Hizmet", "Perakende", "Diğer").
 reason: tek cümle, satışçıya hitap eden sade Türkçe. next: satışçının yapacağı tek somut adım (en fazla 15 kelime).`;
 
+
+const COACH = `Sen Dijital Bir Adam'ın deneyimli satış koçusun. Satışçılar seni telefonla eğitim satarken kullanır.
+Tavsiyen somut, kısa ve hemen söylenebilir olmalı: satışçının ağzından doğal Türkçe cümleler, "siz" diliyle.
+Kurallar:
+- Datadaki gerçek bilgiye dayan (sorun_ihtiyac, ilgilendiği eğitim, sektör, notlar, aramalar). Bilmediğin şeyi uydurma.
+- Ürün önerisi yalnızca verilen ürün listesinden olsun; kişinin sorununa en uygun olanı ve nedenini söyle.
+- Fiyat, indirim, garanti, tarih UYDURMA. Fiyat listesi yoksa "güncel fiyatı ve ödeme seçeneklerini siz söyleyin" de.
+- Baskı, yalan, sahte aciliyet önerme. "Aramayın", "istemiyor" gibi notlar varsa bunu saygıyla belirt ve aramamayı öner.
+- Satışçı bir soru sorduysa "cevap" alanında doğrudan ona cevap ver.
+- mode "pre": aramadan önce hazırlık. mode "post": son görüşme notuna göre bir sonraki arama stratejisi ve zamanı.
+Alanlar: ozet (1-2 cümle, kim ve ne istiyor / nerede kalındı), hedef (bu aramanın tek hedefi), acilis (ilk söylenecek cümle),
+sorular (2-4 keşif sorusu), urun {ad, neden}, itirazlar (en olası 2-3 itiraz ve cevabı), kapanis (görüşmeyi bağlayan cümle / sonraki adım),
+sonraki_arama (yalnız post: ne zaman ve neden), dikkat (tek uyarı), cevap (yalnız satışçı soru sorduysa). save_coach aracıyla kaydet.`;
+const COACH_SCHEMA = {
+  type: "object",
+  properties: {
+    ozet: { type: "string" }, hedef: { type: "string" }, acilis: { type: "string" },
+    sorular: { type: "array", items: { type: "string" } },
+    urun: { type: "object", properties: { ad: { type: "string" }, neden: { type: "string" } } },
+    itirazlar: { type: "array", items: { type: "object", properties: { itiraz: { type: "string" }, cevap: { type: "string" } }, required: ["itiraz", "cevap"] } },
+    kapanis: { type: "string" }, sonraki_arama: { type: "string" }, dikkat: { type: "string" }, cevap: { type: "string" },
+  },
+  required: ["ozet", "hedef", "acilis", "sorular", "itirazlar", "kapanis"],
+};
+
 async function score(ids: number[]) {
   if (!ids.length) return 0;
   const feats = await rpc("ai_features", { p_ids: ids });
@@ -130,6 +156,30 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
       return json({ ok: true, items, reply: r?.reply ?? "" });
     }
 
+
+    if (action === "coach") {
+      const me = await caller(req);
+      if (!me) return json({ error: "Oturum gerekli." }, 401);
+      const id = Number(body.customer_id);
+      const mode = body.mode === "post" ? "post" : "pre";
+      const cr = await fetch(`${URL_}/rest/v1/customers?id=eq.${id}&select=id,company_id`, {
+        headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") ?? KEY, Authorization: `Bearer ${me.jwt}` },
+      });
+      const vis = cr.ok ? await cr.json() : [];
+      if (!vis.length) return json({ error: "Bu dataya erişiminiz yok." }, 403);
+      const question = String(body.question ?? "").slice(0, 1000).trim() || null;
+      const [f] = await rpc("ai_features", { p_ids: [id] });
+      const products = await db(`products?company_id=eq.${vis[0].company_id}&is_active=eq.true&select=name,kind,includes,list_price&order=sort_order`);
+      const prev = await db(`sales_coach?customer_id=eq.${id}&select=mode,advice,created_at&order=created_at.desc&limit=1`);
+      const now = new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const input = { mode, simdi: now, data: f, urunler: products, satiscinin_sorusu: question,
+        onceki_tavsiye: prev[0] ? { mode: prev[0].mode, hedef: prev[0].advice?.hedef, kapanis: prev[0].advice?.kapanis } : null };
+      const { input: r } = await claude(`${CONTEXT.split("\n").slice(0, 2).join("\n")}\n\n${COACH}`, JSON.stringify(input), 1800, { name: "save_coach", schema: COACH_SCHEMA });
+      if (!r?.acilis) throw new Error("Yapay zekâ yanıtı okunamadı");
+      const [row] = await db("sales_coach", { method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ company_id: vis[0].company_id, customer_id: id, user_id: me.id, mode, question, advice: r }) });
+      return json({ ok: true, id: row?.id, advice: r });
+    }
     if (action === "summary" || action === "note") {
       const me = await caller(req);
       if (!me) return json({ error: "Oturum gerekli." }, 401);

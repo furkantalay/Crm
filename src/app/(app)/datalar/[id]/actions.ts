@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formNum, formStr } from "@/lib/data";
@@ -24,8 +25,9 @@ export async function addInteraction(_: ActionState, form: FormData): Promise<Ac
     next_followup_at: followup ? `${followup}:00+03:00` : null,
   });
   if (error) return { error: "Kaydedilemedi: " + error.message };
+  if (note && note.length >= 8) coachAfter(supabase, customerId);
   revalidatePath(`/datalar/${customerId}`);
-  return { ok: "Görüşme kaydedildi." };
+  return { ok: "Görüşme kaydedildi. Satış koçu sonraki arama için öneri hazırlıyor." };
 }
 
 export async function addSale(_: ActionState, form: FormData): Promise<ActionState> {
@@ -153,8 +155,28 @@ export async function voiceNote(_: ActionState, form: FormData): Promise<ActionS
     next_followup_at: ok && ai.followup_at ? `${ai.followup_at}:00+03:00` : null,
   });
   if (error) return { error: "Kaydedilemedi: " + error.message };
+  coachAfter(supabase, customerId);
   revalidatePath(`/datalar/${customerId}`);
   if (!ok) return { ok: "Not olduğu gibi kaydedildi (yapay zekâ şu an yanıt vermedi)." };
   const extra = [ai.status && `durum: ${ai.status}`, ai.followup_at && `geri arama: ${ai.followup_at.replace("T", " ")}`].filter(Boolean).join(" · ");
   return { ok: `Kaydedildi${extra ? ` (${extra})` : ""}.` };
+}
+
+/** Görüşme notu kaydedildikten sonra, yanıtı bekletmeden "sonraki arama" koçluğunu hazırlar. */
+function coachAfter(supabase: Awaited<ReturnType<typeof createClient>>, customerId: number) {
+  after(async () => {
+    try { await supabase.functions.invoke("ai", { body: { action: "coach", mode: "post", customer_id: customerId } }); } catch {}
+  });
+}
+
+export async function coachAsk(_: ActionState, form: FormData): Promise<ActionState> {
+  await getMe();
+  const supabase = await createClient();
+  const customerId = Number(form.get("customer_id"));
+  const { data, error } = await supabase.functions.invoke("ai", {
+    body: { action: "coach", mode: "pre", customer_id: customerId, question: str(form, "question") },
+  });
+  if (error || !data?.ok) return { error: await fnError(error, "Satış koçu şu an yanıt vermedi, biraz sonra tekrar deneyin.") };
+  revalidatePath(`/datalar/${customerId}`);
+  return { ok: "Koçun önerisi hazır." };
 }

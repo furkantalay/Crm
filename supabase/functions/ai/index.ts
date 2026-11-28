@@ -83,7 +83,8 @@ Kurallar:
 - Ürün önerisi yalnızca verilen ürün listesinden olsun; kişinin sorununa en uygun olanı ve nedenini söyle.
 - Fiyat, indirim, garanti, tarih UYDURMA. Fiyat listesi yoksa "güncel fiyatı ve ödeme seçeneklerini siz söyleyin" de.
 - Baskı, yalan, sahte aciliyet önerme. "Aramayın", "istemiyor" gibi notlar varsa bunu saygıyla belirt ve aramamayı öner.
-- Satışçı bir soru sorduysa "cevap" alanında doğrudan ona cevap ver.
+- satiscinin_sorusu doluysa "cevap" alanı ZORUNLU: önce o soruya doğrudan, söylenecek cümlelerle cevap ver.
+- Metinlerde alan adlarını (sorun_ihtiyac, notlar vb.) ve teknik terimleri yazma; "lead" yerine "kişi" de.
 - mode "pre": aramadan önce hazırlık. mode "post": son görüşme notuna göre bir sonraki arama stratejisi ve zamanı.
 Alanlar: ozet (1-2 cümle, kim ve ne istiyor / nerede kalındı), hedef (bu aramanın tek hedefi), acilis (ilk söylenecek cümle),
 sorular (2-4 keşif sorusu), urun {ad, neden}, itirazlar (en olası 2-3 itiraz ve cevabı), kapanis (görüşmeyi bağlayan cümle / sonraki adım),

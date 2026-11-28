@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+/** Push açıksa bildirimi servis çalışanı gösterir; burada ikinci kez gösterme. */
+const pushOn = () => { try { return localStorage.getItem("push_on") === "1"; } catch { return false; } };
+
 type N = { id: number; title: string; body: string | null; link: string | null; created_at: string };
 
 /** Yeni bildirimleri 20 sn'de bir kontrol eder; ekranda kutu + ses + (izin varsa) tarayıcı bildirimi gösterir. */
@@ -16,10 +19,8 @@ export default function NotificationWatcher() {
   const chatSeen = useRef<Map<number, number> | null>(null);
   const [toasts, setToasts] = useState<N[]>([]);
   const since = useRef<string>(new Date().toISOString());
-  const [canAsk, setCanAsk] = useState(false);
 
   useEffect(() => {
-    setCanAsk(typeof Notification !== "undefined" && Notification.permission === "default");
     const supabase = createClient();
     let stop = false;
 
@@ -46,7 +47,7 @@ export default function NotificationWatcher() {
           body: r.last_body ? `${r.kind !== "dm" && r.last_user ? r.last_user + ": " : ""}${r.last_body}` : null, link: `/mesajlar?oda=${r.room_id}`, created_at: "" }));
         setToasts((t) => [...t.filter((x) => !toastRows.some((y) => y.id === x.id)), ...toastRows].slice(-4));
         beep();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState === "hidden") {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState === "hidden" && !pushOn()) {
           toastRows.forEach((n) => { try { const x = new Notification(n.title, { body: n.body ?? "" }); x.onclick = () => { window.focus(); router.push(n.link!); }; } catch {} });
         }
       }
@@ -62,7 +63,7 @@ export default function NotificationWatcher() {
       since.current = data[data.length - 1].created_at;
       setToasts((t) => [...t, ...data].slice(-4));
       beep();
-      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState === "hidden") {
+      if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState === "hidden" && !pushOn()) {
         data.forEach((n) => { try { const x = new Notification(n.title, { body: n.body ?? "" }); x.onclick = () => { window.focus(); if (n.link) router.push(n.link); }; } catch {} });
       }
       router.refresh(); // zil sayacını güncelle
@@ -76,12 +77,6 @@ export default function NotificationWatcher() {
 
   return (
     <>
-      {canAsk && (
-        <button type="button" onClick={() => Notification.requestPermission().then(() => setCanAsk(false))}
-                className="fixed bottom-4 left-4 z-40 rounded-full bg-slate-900 px-3 py-2 text-xs text-white shadow-lg">
-          🔔 Bildirimlere izin ver
-        </button>
-      )}
       <div className="fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         {toasts.map((n) => (
           <div key={n.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-xl">

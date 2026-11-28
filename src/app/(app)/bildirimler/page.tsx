@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { markAllRead } from "./actions";
+import PushControls from "@/components/PushControls";
 
 export default async function NotificationsPage() {
   await getMe();
@@ -17,7 +18,8 @@ export default async function NotificationsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Bildirimler</h1>
-        {unread > 0 && <ActionForm action={markAllRead} submitLabel={`Tümünü okundu say (${unread})`} resetOnSuccess={false}><span /></ActionForm>}
+        <div className="flex flex-wrap items-center gap-2"><PushControls />
+        {unread > 0 && <ActionForm action={markAllRead} submitLabel={`Tümünü okundu say (${unread})`} resetOnSuccess={false}><span /></ActionForm>}</div>
       </div>
       <div className="card divide-y divide-slate-100 p-0">
         {rows.map((n) => (

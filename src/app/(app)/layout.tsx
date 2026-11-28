@@ -5,6 +5,7 @@ import { dateTime, statusLabel } from "@/lib/format";
 import NavLinks from "@/components/NavLinks";
 import IdleLogout from "@/components/IdleLogout";
 import NotificationWatcher from "@/components/NotificationWatcher";
+import PushSetup from "@/components/PushSetup";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -56,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <IdleLogout minutes={logoutMinutes} />
       <NotificationWatcher />
+      <PushSetup userId={me.id} companyId={me.company_id} />
       <header className="bg-slate-900 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3">
           <Link href="/" className="text-xl font-bold">CRM</Link>

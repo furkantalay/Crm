@@ -12,6 +12,7 @@ self.addEventListener("push", (event) => {
     badge: "/icon-192.png",
     tag: d.tag || undefined,
     renotify: !!d.tag,
+    requireInteraction: !!d.sticky,
     data: { url: d.url || "/" },
   }));
 });

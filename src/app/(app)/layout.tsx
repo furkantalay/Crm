@@ -1,21 +1,23 @@
 import Link from "next/link";
 import { can, getMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { dateTime, statusLabel } from "@/lib/format";
+import { dateTime, statusLabel, todayIst } from "@/lib/format";
 import NavLinks from "@/components/NavLinks";
 import IdleLogout from "@/components/IdleLogout";
 import NotificationWatcher from "@/components/NotificationWatcher";
 import PushSetup from "@/components/PushSetup";
+import MorningBrief, { type BriefItems } from "@/components/MorningBrief";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   const supabase = await createClient();
 
-  const [{ data: ann }, { count: unread }, { data: chatRooms }] = await Promise.all([
+  const [{ data: ann }, { count: unread }, { data: chatRooms }, { data: brief }] = await Promise.all([
     supabase.from("announcements").select("body, created_at, author:profiles(full_name)")
       .eq("is_active", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.rpc("chat_my_rooms"),
+    supabase.from("morning_briefs").select("id, items").eq("user_id", me.id).eq("day", todayIst()).is("acked_at", null).maybeSingle(),
   ]);
   const chatUnread = ((chatRooms ?? []) as { unread: number }[]).reduce((t, r) => t + (r.unread || 0), 0);
 
@@ -82,7 +84,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       )}
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-6">
+        {brief && <MorningBrief id={brief.id} items={brief.items as BriefItems} />}
+        {children}
+      </main>
     </div>
   );
 }

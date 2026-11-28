@@ -13,6 +13,7 @@ self.addEventListener("push", (event) => {
     tag: d.tag || undefined,
     renotify: !!d.tag,
     requireInteraction: !!d.sticky,
+    vibrate: d.kind === "odeme" ? [80, 60, 80, 60, 300] : d.kind === "program" ? [400, 150, 400] : [200],
     data: { url: d.url || "/" },
   }));
 });

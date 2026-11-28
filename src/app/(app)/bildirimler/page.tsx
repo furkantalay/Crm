@@ -5,6 +5,7 @@ import { dateTime } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { markAllRead } from "./actions";
 import PushControls from "@/components/PushControls";
+import ToneSettings from "@/components/ToneSettings";
 
 export default async function NotificationsPage() {
   await getMe();
@@ -21,6 +22,7 @@ export default async function NotificationsPage() {
         <div className="flex flex-wrap items-center gap-2"><PushControls />
         {unread > 0 && <ActionForm action={markAllRead} submitLabel={`Tümünü okundu say (${unread})`} resetOnSuccess={false}><span /></ActionForm>}</div>
       </div>
+      <ToneSettings />
       <div className="card divide-y divide-slate-100 p-0">
         {rows.map((n) => (
           <div key={n.id} className={`p-4 ${n.read_at ? "" : "bg-blue-50"}`}>

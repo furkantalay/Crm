@@ -35,11 +35,11 @@ async function vapid() {
 type Sub = { id: number; endpoint: string; p256dh: string; auth: string; fail_count: number };
 const clip = (s: string | null | undefined, n: number) => (s ?? "").length > n ? (s ?? "").slice(0, n - 1) + "…" : (s ?? "");
 
-async function sendTo(userIds: string[], payload: { title: string; body: string; url: string; tag?: string; sticky?: boolean }) {
+async function sendTo(userIds: string[], payload: { title: string; body: string; url: string; tag?: string; sticky?: boolean; kind?: string }) {
   if (!userIds.length) return { sent: 0, removed: 0 };
   await vapid();
   const subs: Sub[] = await db(`push_subscriptions?user_id=in.(${userIds.join(",")})&select=id,endpoint,p256dh,auth,fail_count`);
-  const data = JSON.stringify({ title: clip(payload.title, 120), body: clip(payload.body, payload.sticky ? 600 : 240), url: payload.url, tag: payload.tag, sticky: !!payload.sticky });
+  const data = JSON.stringify({ title: clip(payload.title, 120), body: clip(payload.body, payload.sticky ? 600 : 240), url: payload.url, tag: payload.tag, sticky: !!payload.sticky, kind: payload.kind ?? "genel" });
   let sent = 0, removed = 0;
   await Promise.all(subs.map(async (s) => {
     try {
@@ -78,9 +78,9 @@ Deno.serve(async (req) => {
     if (!id) return json({ error: "id gerekli" }, 400);
 
     if (body.kind === "notification") {
-      const [n] = await db(`notifications?id=eq.${id}&select=user_id,title,body,link,sticky`);
+      const [n] = await db(`notifications?id=eq.${id}&select=user_id,title,body,link,sticky,kind`);
       if (!n) return json({ skipped: true });
-      return json(await sendTo([n.user_id], { title: n.title, body: n.body ?? "", url: n.link ?? "/bildirimler", tag: n.sticky ? "sabah" : `n${id}`, sticky: n.sticky }));
+      return json(await sendTo([n.user_id], { title: n.title, body: n.body ?? "", url: n.link ?? "/bildirimler", tag: n.sticky ? "sabah" : `n${id}`, sticky: n.sticky, kind: n.kind }));
     }
 
     if (body.kind === "chat") {

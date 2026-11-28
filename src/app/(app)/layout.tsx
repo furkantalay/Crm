@@ -27,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const items = [
     { href: "/asistan", label: "🤖 Asistan", show: manager },
     { href: "/basari", label: "🏆 Başarı hikâyeleri", show: manager },
+    { href: "/gun-sonu", label: "📊 Gün sonu", show: r === "admin" },
     { href: "/bugun", label: "Bugünüm", show: r === "satisci" },
     { href: "/gorevler", label: "Görevlerim", show: r !== "admin" },
     { href: "/", label: "Panel", show: true },

@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
         await rpc("receipt_check_save", { p_id: id, p_status: "okunamadi", p_result: { ozet: got && !got.dekont_mu ? "Belge dekont gibi görünmüyor." : "Dekont okunamadı.", hata: r.ok ? null : rb?.error?.message ?? null } });
         return json({ ok: true, status: "okunamadi" });
       }
-      const norm = (x: string) => String(x ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ");
+      const norm = (x: string) => String(x ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ");
       const toks = (x: string) => new Set(norm(x).split(/\s+/).filter((t) => t.length >= 3 && !["ltd", "sti", "san", "tic", "a.s"].includes(t)));
       const sender = toks(got.gonderen ?? "");
       const names = [ctx.customer_name, ctx.payer_name, ctx.brand, ctx.ad_notes].filter(Boolean).map((n: string) => toks(n));

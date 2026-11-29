@@ -46,7 +46,7 @@ begin
       'son14_satis', (select count(*) from sales where seller_id = p.id and is_active and order_date >= p_day - 14 and order_date < p_day),
       'son14_ciro', (select coalesce(sum(amount), 0) from sales where seller_id = p.id and is_active and order_date >= p_day - 14 and order_date < p_day)
     ) s
-    from profiles p where p.company_id = p_company and p.is_active and p.role = 'satisci') x;
+    from profiles p where p.company_id = p_company and p.is_active and p.role = 'satisci' and upper(trim(p.full_name)) <> 'WEB') x;
 
   -- Data türüne göre son 30 gün: giren ve o datalardan satış
   select coalesce(jsonb_agg(jsonb_build_object('tur', t, 'giren', g, 'satisa_donen', s,

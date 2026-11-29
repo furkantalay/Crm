@@ -90,7 +90,7 @@ begin
            (select count(*) from sales where seller_id = p.id and is_active and order_date > p_day - 30 and order_date <= p_day) n,
            (select coalesce(sum(amount), 0) from sales where seller_id = p.id and is_active and order_date > p_day - 30 and order_date <= p_day) c,
            (select coalesce(sum(commission), 0) from v_commission_daily where seller_id = p.id and day > p_day - 30 and day <= p_day) pr
-      from profiles p where p.company_id = p_company and p.is_active and p.role = 'satisci') y where n > 0;
+      from profiles p where p.company_id = p_company and p.is_active and p.role = 'satisci' and upper(trim(p.full_name)) <> 'WEB') y where n > 0;
 
   -- Reklam verimi (ay içi; reklam kısmen tahmini olabilir)
   v_ads := jsonb_build_object(

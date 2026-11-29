@@ -55,9 +55,9 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
       <h1 className="text-3xl font-bold">Reklam Yönetimi</h1>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="card"><div className="text-sm text-slate-500">Toplam Kayıt</div><div className="text-2xl font-bold">{num(pub.length)}</div><div className="text-xs text-slate-500">Genel reklam yönetimi kayıtları</div></div>
-        <div className="card"><div className="text-sm text-slate-500">Aylık Ödeme Toplamı</div><div className="text-2xl font-bold">{tl(sum(pub))}</div><div className="text-xs text-slate-500">Genel kayıt toplamı</div></div>
         {me.role === "admin" && (
           <>
+            <div className="card"><div className="text-sm text-slate-500">Aylık Ödeme Toplamı</div><div className="text-2xl font-bold">{tl(sum(pub))}</div><div className="text-xs text-slate-500">Genel kayıt toplamı · sadece siz görürsünüz</div></div>
             <div className="card border-l-4 border-amber-500"><div className="text-sm text-slate-500">Admin Özel Kayıt</div><div className="text-2xl font-bold">{num(priv.length)}</div><div className="text-xs text-slate-500">Sadece sizin gördüğünüz kayıtlar</div></div>
             <div className="card border-l-4 border-amber-500"><div className="text-sm text-slate-500">Admin Özel Aylık Ödeme</div><div className="text-2xl font-bold">{tl(sum(priv))}</div><div className="text-xs text-slate-500">Genel toplama dahil değil</div></div>
           </>

@@ -63,8 +63,8 @@ export default async function PanelPage() {
         <Stat label="Bu Ay Satış" value={num(salesCount)} />
         <Stat label="Bu Ay Satış Cirosu" value={tl(salesSum)} />
         {seeNet && <Stat label="Bu Ay Bize Kalan" value={tl(netSum)} sub={salesSum ? `Kesinti: ${tl(salesSum - netSum)}` : undefined} />}
-        {me.role !== "satisci" && seeAds && <Stat label="Bu Ay Reklam Yönetimi" value={tl(adSum)} sub={`${adPublic.length} kayıt`} />}
-        {me.role !== "satisci" && seeAds && seeNet && (
+        {me.role === "admin" && <Stat label="Bu Ay Reklam Yönetimi" value={tl(adSum)} sub={`${adPublic.length} kayıt`} />}
+        {me.role === "admin" && (
           <Stat label="Bize Kalan + Reklam" value={tl(netSum + adSum)} sub={`Brüt satış + reklam: ${tl(salesSum + adSum)}`} />
         )}
         {me.role === "admin" && (

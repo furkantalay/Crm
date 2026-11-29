@@ -59,8 +59,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
         {seeNet && <div className="card"><div className="text-sm text-slate-500">Bize Gelen</div><div className="text-2xl font-bold">{tl(r.net)}</div></div>}
         {seeAds && <>
           <div className="card"><div className="text-sm text-slate-500">Reklam Yönetimi Sayısı</div><div className="text-2xl font-bold">{num(r.adCount)}</div></div>
-          <div className="card"><div className="text-sm text-slate-500">Reklam Yönetimi Aylık</div><div className="text-2xl font-bold">{tl(r.adSum)}</div></div>
-          <div className="card"><div className="text-sm text-slate-500">Toplam Ciro</div><div className="text-2xl font-bold">{tl(r.revenue + r.adSum)}</div></div>
+          {me.role === "admin" && <>
+            <div className="card"><div className="text-sm text-slate-500">Reklam Yönetimi Aylık</div><div className="text-2xl font-bold">{tl(r.adSum)}</div></div>
+            <div className="card"><div className="text-sm text-slate-500">Toplam Ciro</div><div className="text-2xl font-bold">{tl(r.revenue + r.adSum)}</div></div>
+          </>}
         </>}
       </div>
       {r.error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{r.error.message}</p>}

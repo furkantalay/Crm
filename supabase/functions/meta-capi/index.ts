@@ -65,6 +65,9 @@ Deno.serve(async (req) => {
           ct: normName(r.city) ? [await sha(normName(r.city))] : undefined,
           country: [await sha("tr")],
           external_id: r.customer_id ? [await sha(`dba-${r.customer_id}`)] : undefined,
+          // Reklam tıklama kimlikleri özetlenmeden gönderilir (Meta'nın istediği biçim)
+          fbc: r.fbc || undefined,
+          fbp: r.fbp || undefined,
         };
         Object.keys(ud).forEach((x) => ud[x] === undefined && delete ud[x]);
         return {

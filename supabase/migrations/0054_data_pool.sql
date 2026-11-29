@@ -78,7 +78,7 @@ declare me uuid := auth.uid(); v_company uuid := current_company_id(); v_sellers
 begin
   if current_user_role() not in ('admin','yonetici','dataci') then raise exception 'Yetkiniz yok'; end if;
   if not coalesce((select (settings->>'pool_open')::boolean from companies where id = v_company), false) then
-    raise exception 'Havuz dağıtımı eski CRM''den son aktarım tamamlanınca (Salı akşamı) açılacak.'; end if;
+    raise exception 'Havuz dağıtımı eski CRM''den son aktarım tamamlanınca (30 Kasım akşamı) açılacak.'; end if;
   if coalesce(array_length(p_ids, 1), 0) = 0 then raise exception 'Data seçilmedi'; end if;
   if array_length(p_ids, 1) > 2000 then raise exception 'Tek seferde en çok 2.000 data dağıtılabilir'; end if;
   select array_agg(id order by full_name) into v_sellers from profiles

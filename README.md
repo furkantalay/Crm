@@ -53,7 +53,7 @@ npm run dev
    ardından `select iyzico_auto_match((select id from companies where slug='dijitalbiradam'));`
 4. `legacy-migrate` ve `iyzico-backfill` fonksiyonları, `OLD_SERVICE_ROLE_KEY` secret'ı ve `migration_control` tablosu silinir.
 
-## Data havuzu ve son aktarım (Salı 1 Aralık 2026, 17:00 sonrası)
+## Data havuzu ve son aktarım (Pazartesi 30 Kasım 2026, 17:00 sonrası; kullanım 1 Aralık)
 
 Havuz = aktif, satın almamış ve sahibi pasif ya da boş olan datalar + Excel arşivi (`/havuz`, admin/yönetici/datacı).
 Dağıtım `companies.settings.pool_open = true` olana kadar kapalıdır; son `legacy-migrate` atamaları ezeceği için önce aktarım yapılır.
@@ -64,7 +64,7 @@ Sıra:
 3. `select excel_archive_import('<şirket>', true);` (deneme) → `select excel_archive_import('<şirket>', false);` (Excel'de olup CRM'de olmayan ~11.900 kişi, "Eski Data", sahipsiz).
    Bu adımdan sonra `legacy-migrate` bir daha ÇALIŞTIRILMAZ (yeni id'lerle çakışır).
 4. `update companies set settings = settings || '{"pool_open":true}' where slug='dijitalbiradam';`
-5. Çarşamba sabah: `funnel_auto_create` açılır, canlı funnel satırlarından müşterisi olmayanlar dataya çevrilir.
+5. 1 Aralık sabahı: `funnel_auto_create` açılır, canlı funnel satırlarından müşterisi olmayanlar dataya çevrilir.
 
 ## Telefon aramaları (CRM Arama Android uygulaması)
 

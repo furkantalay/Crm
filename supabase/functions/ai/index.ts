@@ -13,6 +13,8 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const AI_KEY = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim();
 const MODEL = Deno.env.get("AI_MODEL") ?? "claude-haiku-5-5";
+// Günde bir kez çalışan gün sonu analizi için daha güçlü model (hata olursa MODEL'e düşer)
+const EOD_MODEL = Deno.env.get("AI_EOD_MODEL") ?? "claude-sonnet-5-5";
 const h = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -38,12 +40,12 @@ async function caller(req: Request) {
   return p?.is_active ? { ...p, jwt } : null;
 }
 
-async function claude(system: string, user: string, maxTokens: number, tool?: { name: string; schema: unknown }) {
+async function claude(system: string, user: string, maxTokens: number, tool?: { name: string; schema: unknown }, model = MODEL) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }],
+      model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }],
       ...(tool ? { tools: [{ name: tool.name, description: "Sonucu kaydet", input_schema: tool.schema }], tool_choice: { type: "tool", name: tool.name } } : {}),
     }),
   });
@@ -125,6 +127,18 @@ KESİN KURALLAR:
 - Metinlerde alan adlarını (ör. bugun_gelen_hic_aranmayan, reklam_kaynak) yazma; sade Türkçe kullan. Para "32.500 ₺" biçiminde.
 - Kişi adlarını verideki gibi kullan. Ton: dürüst, net, patrona rapor veren deneyimli müdür. Türkçe.
 - "genel": günün tek cümlelik değerlendirmesi (iyi mi kötü mü, neden).
+TİCARİ VE EKONOMİK TAVSİYELER ("ticari" alanı, 2-3 madde): "ticari_veri" içindeki ay içi kârlılık, geçen ayın aynı dönemiyle karşılaştırma,
+ay sonu ciro tahmini, başabaş noktası, maliyet kalemlerinin ciroya oranı, ürün karması ve ortalama fiyatlar, ödeme şekilleri ve komisyonlar,
+taksit, iptal/iade, satışçı başına ciro ve reklam verimine (ROAS, satış başı reklam) bakarak işin parasal yönü için tavsiye ver:
+fiyatlama ve paketleme, ürün karması (hangi ürün/paket öne çıkarılmalı), maliyet kontrolü, nakit akışı ve tahsilat, reklam bütçesi seviyesi, ekip verimliliği.
+- Aynı kurallar geçerli: her madde somut sayıya dayanır, yalnız verilen veriyle hesap yap (oran, fark, yüzde hesaplayabilirsin; hesabı kanıtta göster).
+- "hazir_bulgular" doğrulanmış karşılaştırmalardır; ticari tavsiyelerde önce bunlardaki en büyük sapmayı ele al.
+- Dönemleri karıştırma: adı "_90_gun" ile bitenler son 90 gün, "_30_gun" son 30 gün, "ay_ici" bu ayın başından bugüne. Kanıtta dönemi doğru yaz.
+- Faiz, enflasyon, kur, piyasa gibi verilmeyen makroekonomik bilgi kullanma.
+- Reklam "tamamen tahmini" ise ROAS ve reklam/ciro oranı tahmini bütçeye göredir; bunu belirt, kesin karar önerme.
+- Prim verisi eksik olabilir (yalnız sisteme işlenen primler); brüt marjı yorumlarken bunu hesaba kat.
+- Ürün fiyat listesi girili değilse ortalama satış fiyatlarından konuş, liste fiyatı uydurma.
+- "dunku_ticari_basliklar" ile aynı tavsiyeyi tekrar etme; durum değişmediyse yeni bir açıdan bak ya da daha az madde ver.
 save_advice aracıyla kaydet.`;
 const EOD_SCHEMA = {
   type: "object",
@@ -134,9 +148,13 @@ const EOD_SCHEMA = {
       baslik: { type: "string" }, kanit: { type: "string" }, yapilacak: { type: "string" },
       etki: { type: "string", enum: ["yüksek", "orta", "düşük"] },
     }, required: ["baslik", "kanit", "yapilacak", "etki"] } },
+    ticari: { type: "array", minItems: 1, maxItems: 3, items: { type: "object", properties: {
+      baslik: { type: "string" }, kanit: { type: "string" }, yapilacak: { type: "string" },
+      etki: { type: "string", enum: ["yüksek", "orta", "düşük"] },
+    }, required: ["baslik", "kanit", "yapilacak", "etki"] } },
     veri_uyarisi: { type: "string" },
   },
-  required: ["genel", "tavsiyeler"],
+  required: ["genel", "tavsiyeler", "ticari"],
 };
 
 async function score(ids: number[]) {
@@ -161,10 +179,31 @@ Deno.serve(async (req) => {
       if (!ctrl || req.headers.get("x-sync-token") !== ctrl.token) return json({ error: "yetkisiz" }, 401);
       const company = String(body.company_id ?? ""), day = String(body.day ?? "");
       if (!/^[0-9a-f-]{36}$/.test(company) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return json({ error: "geçersiz" }, 400);
-      const ctx = await rpc("eod_advice_context", { p_company: company, p_day: day });
-      const { input } = await claude(EOD, JSON.stringify(ctx), 2500, { name: "save_advice", schema: EOD_SCHEMA });
+      const [ctx, biz, prev] = await Promise.all([
+        rpc("eod_advice_context", { p_company: company, p_day: day }),
+        rpc("eod_business_context", { p_company: company, p_day: day }),
+        db(`daily_reports?company_id=eq.${company}&day=lt.${day}&advice=not.is.null&select=advice&order=day.desc&limit=1`),
+      ]);
+      const dunku = ((prev?.[0]?.advice?.ticari ?? []) as any[]).map((t) => t.baslik);
+      // Önemli karşılaştırmaları hazır cümleye çevir (model dönem/sayı karıştırmasın)
+      const tl = (n: number) => `${Math.round(n).toLocaleString("tr-TR")} ₺`;
+      const pct = (a: number, b: number) => (b ? Math.round((a - b) / b * 1000) / 10 : null);
+      const bulgular: string[] = [];
+      const m = biz?.ay_ici ?? {}, pv = biz?.gecen_ay_ayni_donem ?? {};
+      if (pv.ciro) bulgular.push(`Ay içi (${m.gun} gün) ciro ${tl(m.ciro)}, geçen ayın aynı ${pv.gun} gününde ${tl(pv.ciro)}: değişim %${pct(m.ciro, pv.ciro)}.`);
+      if (pv.satis) bulgular.push(`Ay içi satış ${m.satis} adet, geçen ay aynı dönem ${pv.satis}: değişim %${pct(m.satis, pv.satis)}. Ortalama sepet ${tl(m.ort_sepet ?? 0)} (geçen ay ${tl(pv.ort_sepet ?? 0)}).`);
+      if (m.donusum_yuzde != null && pv.donusum_yuzde != null) bulgular.push(`Gelen datanın satışa dönüşümü ay içinde %${m.donusum_yuzde} (${m.giren_data} data), geçen ay aynı dönem %${pv.donusum_yuzde} (${pv.giren_data} data).`);
+      if (biz?.ay_sonu_ciro_tahmini && biz?.son_3_tam_ay_ort_ciro) bulgular.push(`Bu hızla ay sonu ciro tahmini ${tl(biz.ay_sonu_ciro_tahmini)}; son 3 tam ayın ortalaması ${tl(biz.son_3_tam_ay_ort_ciro)} (fark %${pct(biz.ay_sonu_ciro_tahmini, biz.son_3_tam_ay_ort_ciro)}).`);
+      if (biz?.basabas?.gereken_aylik_ciro && biz?.ay_sonu_ciro_tahmini) {
+        const d = pct(biz.ay_sonu_ciro_tahmini, biz.basabas.gereken_aylik_ciro) ?? 0;
+        bulgular.push(`Başabaş için gereken aylık ciro yaklaşık ${tl(biz.basabas.gereken_aylik_ciro)} (sabit gider + reklam bütçesi, prim ve ödeme komisyonu sonrası); ay sonu tahmini bunun %${Math.abs(d)} ${d >= 0 ? "üstünde" : "altında"}.`);
+      }
+      const payload = JSON.stringify({ ...ctx, ticari_veri: biz, hazir_bulgular: bulgular, dunku_ticari_basliklar: dunku });
+      const tool = { name: "save_advice", schema: EOD_SCHEMA };
+      const res = await claude(EOD, payload, 4000, tool, EOD_MODEL).catch(() => claude(EOD, payload, 4000, tool));
+      const input = res.input;
       if (!input?.tavsiyeler?.length) return json({ error: "tavsiye üretilemedi" }, 502);
-      const advice = { ...input, olusturma: new Date().toISOString() };
+      const advice = { ...input, model: res.model, olusturma: new Date().toISOString() };
       const sent = await rpc("eod_advice_save", { p_company: company, p_day: day, p_advice: advice, p_notify: body.notify !== false });
       return json({ ok: true, sent, advice });
     }

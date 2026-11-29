@@ -18,7 +18,8 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
     supabase.from("daily_reports").select("day, data").order("day", { ascending: false }).limit(14),
     supabase.from("daily_reports").select("advice").eq("day", day).maybeSingle(),
   ]);
-  type Advice = { genel?: string; veri_uyarisi?: string; tavsiyeler?: { baslik: string; kanit: string; yapilacak: string; etki: string }[] };
+  type Item = { baslik: string; kanit: string; yapilacak: string; etki: string };
+  type Advice = { genel?: string; veri_uyarisi?: string; tavsiyeler?: Item[]; ticari?: Item[] };
   const advice = (adv?.advice ?? null) as Advice | null;
   const items = ((me.company?.settings as Record<string, unknown> | null)?.monthly_fixed_items ?? []) as { ad: string; tutar: number }[];
   const rep = r as R | null;
@@ -59,18 +60,11 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
             <div className="card space-y-3">
               <h2 className="text-lg font-semibold">🧭 Yarın için tavsiyeler</h2>
               {advice.genel && <p className="text-sm text-slate-700">{advice.genel}</p>}
-              <ol className="space-y-3">
-                {advice.tavsiyeler.map((t, i) => (
-                  <li key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2 font-semibold">
-                      <span>{i + 1}. {t.baslik}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${t.etki === "yüksek" ? "bg-red-100 text-red-800" : t.etki === "orta" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>etki: {t.etki}</span>
-                    </div>
-                    <div className="mt-1 text-slate-600"><b>Kanıt:</b> {t.kanit}</div>
-                    <div className="mt-1"><b>Yapılacak:</b> {t.yapilacak}</div>
-                  </li>
-                ))}
-              </ol>
+              <AdviceList items={advice.tavsiyeler} />
+              {!!advice.ticari?.length && (<>
+                <h3 className="pt-2 font-semibold">💼 Ticari ve ekonomik</h3>
+                <AdviceList items={advice.ticari} />
+              </>)}
               {advice.veri_uyarisi && <p className="text-xs text-slate-500">⚠️ {advice.veri_uyarisi}</p>}
             </div>
           ) : day < todayIst() ? null : <p className="text-sm text-slate-500">🧭 Tavsiyeler 20:30 raporuyla birlikte hazırlanır.</p>}
@@ -132,5 +126,22 @@ export default async function EndOfDayPage({ searchParams }: { searchParams: Pro
         </div>
       )}
     </div>
+  );
+}
+
+function AdviceList({ items }: { items: { baslik: string; kanit: string; yapilacak: string; etki: string }[] }) {
+  return (
+    <ol className="space-y-3">
+      {items.map((t, i) => (
+        <li key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            <span>{i + 1}. {t.baslik}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs ${t.etki === "yüksek" ? "bg-red-100 text-red-800" : t.etki === "orta" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>etki: {t.etki}</span>
+          </div>
+          <div className="mt-1 text-slate-600"><b>Kanıt:</b> {t.kanit}</div>
+          <div className="mt-1"><b>Yapılacak:</b> {t.yapilacak}</div>
+        </li>
+      ))}
+    </ol>
   );
 }

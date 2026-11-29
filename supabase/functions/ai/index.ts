@@ -135,6 +135,7 @@ taksit, iptal/iade, satışçı başına ciro ve reklam verimine (ROAS, satış 
 fiyatlama ve paketleme, ürün karması (hangi ürün/paket öne çıkarılmalı), maliyet kontrolü, nakit akışı ve tahsilat, reklam bütçesi seviyesi, ekip verimliliği.
 - Aynı kurallar geçerli: her madde somut sayıya dayanır, yalnız verilen veriyle hesap yap (oran, fark, yüzde hesaplayabilirsin; hesabı kanıtta göster).
 - "hazir_bulgular" doğrulanmış karşılaştırmalardır; ticari tavsiyelerde önce bunlardaki en büyük sapmayı ele al.
+- İNDİRİM bulgusu varsa ticari tavsiyelerden biri MUTLAKA indirim üzerine olsun: Furkan Bey indirimi gereksiz buluyor (eğitim kişiyi her ay ajansa para ödemekten kurtarıyor). Kaybı, satışçılar arası farkı göster; en az indirimle satanı örnek ver; yapılacak adım somut olsun (ör. indirim yetkisi sınırı, %X üstü indirim Furkan Bey/Merve onayına, fiyat itirazında taksit). Paketi kötüleme; paketin ortalama tutarı tekliden yüksekse bunu söyle.
 - Dönemleri karıştırma: adı "_90_gun" ile bitenler son 90 gün, "_30_gun" son 30 gün, "ay_ici" bu ayın başından bugüne. Kanıtta dönemi doğru yaz.
 - Ayın kalan iş günü hazir_bulgular'da yazar; hedefleri buna göre ver, hesabı metne yazma.
 - Raporu Furkan Bey okur; "yapilacak" alanında işi yapacak kişiyi (Furkan Bey, Merve, satışçı adı) yaz, "müdür" deme.
@@ -201,6 +202,14 @@ Deno.serve(async (req) => {
       if (biz?.basabas?.gereken_aylik_ciro && biz?.ay_sonu_ciro_tahmini) {
         const d = pct(biz.ay_sonu_ciro_tahmini, biz.basabas.gereken_aylik_ciro) ?? 0;
         bulgular.push(`Başabaş için gereken aylık ciro yaklaşık ${tl(biz.basabas.gereken_aylik_ciro)} (sabit gider + reklam bütçesi, prim ve ödeme komisyonu sonrası); ay sonu tahmini bunun %${Math.abs(d)} ${d >= 0 ? "üstünde" : "altında"}.`);
+      }
+      const ind = biz?.indirim_30_gun;
+      if (ind?.toplam?.indirim_kaybi > 0) {
+        bulgular.push(`İNDİRİM (son 30 gün): web sitesi liste fiyatına göre toplam ${tl(ind.toplam.indirim_kaybi)} indirim yapıldı; ortalama indirim %${ind.toplam.ort_indirim_yuzde}, ${ind.toplam.satis} satışın ${ind.toplam.yuzde20_ustu_indirimli_satis} tanesi %20'den fazla indirimli.`);
+        const ss = (ind.satisci ?? []) as any[];
+        if (ss.length) bulgular.push(`Satışçı bazında indirim: ${ss.map((x) => `${x.sat} %${x.indirim_yuzde} (${tl(x.kayip)} kayıp, ${x.satis} satış)`).join("; ")}.`);
+        const tp = (ind.tekli_vs_paket ?? []) as any[];
+        if (tp.length) bulgular.push(`Tekli/paket: ${tp.map((x) => `${x.tur} ${x.satis} satış, ort. ${tl(x.ort_tutar)} (liste ${tl(x.ort_liste)}, indirim %${x.indirim_yuzde})`).join("; ")}.`);
       }
       if (biz?.aydaki_is_gunu != null && biz?.ayin_gecen_is_gunu != null) bulgular.push(`Ayın kalan iş günü: ${biz.aydaki_is_gunu - biz.ayin_gecen_is_gunu}.`);
       const payload = JSON.stringify({ ...ctx, ticari_veri: biz, hazir_bulgular: bulgular, dunku_ticari_basliklar: dunku });

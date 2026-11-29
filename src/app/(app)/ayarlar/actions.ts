@@ -85,3 +85,22 @@ export async function saveCoachVoice(_: S, f: FormData): Promise<S> {
   revalidatePath("/ayarlar");
   return { ok: "Kaydedildi. Satış koçu bir sonraki öneriden itibaren bu dili kullanır." };
 }
+
+export async function saveReceiptAccounts(_: S, f: FormData): Promise<S> {
+  const me = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const keys = f.getAll("key").map(String);
+  const accounts = keys.map((key, i) => ({
+    key,
+    name: String(f.getAll("name")[i] ?? "").trim().slice(0, 120),
+    match: String(f.getAll("match")[i] ?? "").trim().toLocaleLowerCase("tr").slice(0, 40),
+    bank: String(f.getAll("bank")[i] ?? "").trim().slice(0, 80),
+    iban_last4: String(f.getAll("iban_last4")[i] ?? "").replace(/\D/g, "").slice(-4),
+  })).filter((a) => a.name);
+  const { data: co } = await supabase.from("companies").select("settings").eq("id", me.company_id).single();
+  const settings = { ...(co?.settings ?? {}), receipt_accounts: accounts };
+  const { error } = await supabase.from("companies").update({ settings }).eq("id", me.company_id);
+  if (error) return { error: "Kaydedilemedi: " + error.message };
+  revalidatePath("/", "layout");
+  return { ok: "Kaydedildi. Dekont yüklerken bu hesaplar seçilecek." };
+}

@@ -1,11 +1,11 @@
 /* eslint-disable @next/next/no-img-element */
 import { dateTime, tl } from "@/lib/format";
-import type { Receipt } from "@/lib/receipts";
+import type { Receipt, ReceiptAccount } from "@/lib/receipts";
 import { RECEIPT_STATUS } from "./ReceiptList";
 
 /** Dekont görselleri: küçük resim (PDF'te simge), tıklayınca tam boyut; altında okunan tutar, gönderen ve kontrol sonucu. */
-export default function ReceiptGallery({ rows, urls, sales = [] }: {
-  rows: Receipt[]; urls: Record<string, string>; sales?: { id: number; label: string }[];
+export default function ReceiptGallery({ rows, urls, sales = [], accounts = [] }: {
+  rows: Receipt[]; urls: Record<string, string>; sales?: { id: number; label: string }[]; accounts?: ReceiptAccount[];
 }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Henüz dekont yok.</p>;
   return (
@@ -26,6 +26,7 @@ export default function ReceiptGallery({ rows, urls, sales = [] }: {
             {c.tutar != null && <div>Dekontta: <b>{tl(Number(c.tutar))}</b></div>}
             {r.declared_amount != null && <div className="text-slate-600">Kayıtta: {tl(r.declared_amount)}</div>}
             {c.gonderen && <div>Gönderen: {String(c.gonderen)}</div>}
+            {r.account_key && <div>Hesap: {accounts.find((a) => a.key === r.account_key)?.name ?? r.account_key}</div>}
             {c.tarih && <div>Dekont tarihi: {String(c.tarih)}</div>}
             {sale && <div className="text-slate-600">Satış: {sale.label}</div>}
             {r.check_status === "uyusmazlik" && c.ozet && <div className="font-medium text-red-700">{String(c.ozet)}</div>}

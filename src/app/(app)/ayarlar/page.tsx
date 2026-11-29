@@ -2,7 +2,8 @@ import Link from "next/link";
 import { can, PERMS, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ActionForm from "@/components/ActionForm";
-import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice } from "./actions";
+import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice, saveReceiptAccounts } from "./actions";
+import { receiptAccounts } from "@/lib/receipts";
 
 const CATS: Record<string, string> = {
   data_type: "Data tipleri", contact_status: "Görüşme durumları", sale_source: "Satış kaynakları",
@@ -41,6 +42,27 @@ export default async function SettingsPage() {
             Form gelir gelmez CRM&apos;e data olarak düşer ve dağıtılır; aynı kişi Google Sheet&apos;ten de gelirse tekrar oluşmaz. Bağlantıyı kimseyle paylaşmayın.
           </p>
           <input readOnly value={String(webformUrl)} className="input font-mono text-xs" />
+        </div>
+      )}
+
+      {me.role === "admin" && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">🏦 Havale hesapları (dekont kontrolü)</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Dekont yüklenirken paranın geldiği hesap buradan seçilir. Yapay zekâ dekonttaki alıcı adında &ldquo;ayırt edici kelime&rdquo;yi arar;
+            IBAN son 4 hane girilirse onu da karşılaştırır. Tutmazsa dekont &ldquo;Uyuşmuyor&rdquo; olur ve size bildirim gelir.
+          </p>
+          <ActionForm action={saveReceiptAccounts} submitLabel="Kaydet" resetOnSuccess={false} className="space-y-2">
+            {[...receiptAccounts(me), { key: `h${Date.now()}`, name: "", match: "", bank: "", iban_last4: "" }].map((a, i) => (
+              <div key={a.key} className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <input type="hidden" name="key" value={a.key} />
+                <div><label className="label">{i === receiptAccounts(me).length ? "Yeni hesap (isteğe bağlı)" : "Hesap adı"}</label><input name="name" defaultValue={a.name} className="input" /></div>
+                <div><label className="label">Ayırt edici kelime</label><input name="match" defaultValue={a.match ?? ""} placeholder="ör. talay" className="input" /></div>
+                <div><label className="label">Banka</label><input name="bank" defaultValue={a.bank ?? ""} className="input" /></div>
+                <div><label className="label">IBAN son 4 hane</label><input name="iban_last4" defaultValue={a.iban_last4 ?? ""} inputMode="numeric" maxLength={4} className="input" /></div>
+              </div>
+            ))}
+          </ActionForm>
         </div>
       )}
 

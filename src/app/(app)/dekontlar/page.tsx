@@ -3,12 +3,12 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dateTime, tl, todayIst } from "@/lib/format";
-import { receiptUrls } from "@/lib/receipts";
+import { receiptAccounts, receiptUrls } from "@/lib/receipts";
 import { RECEIPT_STATUS } from "@/components/ReceiptList";
 
 type Row = {
   id: number; kind: string; customer_id: number | null; ad_client_id: number | null; period: string | null;
-  declared_amount: number | null; path: string; mime: string | null; created_at: string; check_status: string;
+  declared_amount: number | null; account_key: string | null; path: string; mime: string | null; created_at: string; check_status: string;
   check_result: Record<string, string | number | null> | null;
   uploader: { full_name: string } | null; customer: { full_name: string } | null; ad: { brand: string } | null;
   sale: { amount: number; payer_name: string | null; order_date: string } | null;
@@ -25,7 +25,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const [y, m] = month.split("-").map(Number);
   const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00:00+03:00`;
   let q = supabase.from("payment_receipts")
-    .select("id, kind, customer_id, ad_client_id, period, declared_amount, path, mime, created_at, check_status, check_result, uploader:profiles(full_name), customer:customers(full_name), ad:ad_clients(brand), sale:sales(amount, payer_name, order_date)")
+    .select("id, kind, customer_id, ad_client_id, period, declared_amount, account_key, path, mime, created_at, check_status, check_result, uploader:profiles(full_name), customer:customers(full_name), ad:ad_clients(brand), sale:sales(amount, payer_name, order_date)")
     .gte("created_at", start).lt("created_at", next).order("created_at", { ascending: false }).limit(500);
   if (kind) q = q.eq("kind", kind);
   if (sp.durum) q = q.eq("check_status", sp.durum);
@@ -33,6 +33,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const rows = (data ?? []) as unknown as Row[];
   const urls = await receiptUrls(supabase, rows.map((r) => r.path));
   const total = (k: string) => rows.filter((r) => r.kind === k).reduce((t, r) => t + Number(r.check_result?.tutar ?? r.declared_amount ?? 0), 0);
+  const accounts = receiptAccounts(me);
   const bad = rows.filter((r) => r.check_status === "uyusmazlik").length;
 
   return (
@@ -65,7 +66,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-slate-500">
-            <tr><th></th><th>Tür</th><th>Müşteri / marka</th><th>Kayıttaki ad</th><th>Dekonttaki gönderen</th><th>Kayıttaki tutar</th><th>Dekonttaki tutar</th><th>Dekont tarihi</th><th>Durum</th><th>Yükleyen</th></tr>
+            <tr><th></th><th>Tür</th><th>Müşteri / marka</th><th>Kayıttaki ad</th><th>Dekonttaki gönderen</th><th>Hesap / dekonttaki alıcı</th><th>Kayıttaki tutar</th><th>Dekonttaki tutar</th><th>Dekont tarihi</th><th>Durum</th><th>Yükleyen</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -89,6 +90,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                   <td><Link href={href} className="text-blue-700 underline">{name ?? "-"}</Link></td>
                   <td>{r.sale?.payer_name || name || "-"}</td>
                   <td className={c.isim_uyumu === "farkli" ? "font-medium text-amber-700" : ""}>{c.gonderen ? String(c.gonderen) : "-"}</td>
+                  <td>{accounts.find((a) => a.key === r.account_key)?.name ?? "-"}{c.alici && <div className="text-xs text-slate-500">{String(c.alici)}</div>}</td>
                   <td>{expected != null ? tl(Number(expected)) : "-"}</td>
                   <td className={amountOff ? "font-semibold text-red-700" : ""}>{read != null ? tl(read) : "-"}</td>
                   <td>{c.tarih ? String(c.tarih) : "-"}</td>

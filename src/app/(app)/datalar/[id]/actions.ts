@@ -62,7 +62,7 @@ export async function addSale(_: ActionState, form: FormData): Promise<ActionSta
   const receipt = form.get("receipt");
   let receiptMsg = "";
   if (receipt instanceof File && receipt.size > 0) {
-    const r = await uploadReceipt(supabase, me, { kind: "satis", file: receipt, customerId, saleId: sale.id, declared: amount });
+    const r = await uploadReceipt(supabase, me, { kind: "satis", file: receipt, customerId, saleId: sale.id, declared: amount, account: str(form, "account") });
     receiptMsg = r.error ? ` Dekont eklenemedi: ${r.error}` : " Dekont eklendi, tutar kontrol ediliyor.";
   }
   revalidatePath(`/datalar/${customerId}`);
@@ -83,7 +83,7 @@ export async function addReceipt(_: ActionState, form: FormData): Promise<Action
     const { data: s } = await supabase.from("sales").select("amount").eq("id", saleId).maybeSingle();
     declared = s?.amount ?? null;
   }
-  const r = await uploadReceipt(supabase, me, { kind: "satis", file, customerId, saleId, declared });
+  const r = await uploadReceipt(supabase, me, { kind: "satis", file, customerId, saleId, declared, account: str(form, "account") });
   if (r.error) return { error: r.error };
   revalidatePath(`/datalar/${customerId}`);
   revalidatePath("/dekontlar");

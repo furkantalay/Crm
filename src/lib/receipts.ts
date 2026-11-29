@@ -4,12 +4,15 @@ import type { createClient } from "@/lib/supabase/server";
 import type { Me } from "@/lib/auth";
 
 type SB = Awaited<ReturnType<typeof createClient>>;
+export type ReceiptAccount = { key: string; name: string; match?: string; bank?: string; iban_last4?: string };
+export const receiptAccounts = (me: Me): ReceiptAccount[] =>
+  ((me.company.settings?.receipt_accounts ?? []) as ReceiptAccount[]).filter((a) => a?.key && a?.name);
 export type Receipt = {
   id: number; kind: string; sale_id: number | null; ad_client_id: number | null; period: string | null;
-  declared_amount: number | null; path: string; file_name: string | null; mime: string | null; created_at: string;
+  declared_amount: number | null; account_key: string | null; path: string; file_name: string | null; mime: string | null; created_at: string;
   check_status: string; check_result: Record<string, unknown> | null; uploader: { full_name: string } | null;
 };
-export const RECEIPT_COLS = "id, kind, sale_id, ad_client_id, period, declared_amount, path, file_name, mime, created_at, check_status, check_result, uploader:profiles(full_name)";
+export const RECEIPT_COLS = "id, kind, sale_id, ad_client_id, period, declared_amount, account_key, path, file_name, mime, created_at, check_status, check_result, uploader:profiles(full_name)";
 
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
 const MAX = 10 * 1024 * 1024;
@@ -17,9 +20,11 @@ const MAX = 10 * 1024 * 1024;
 /** Formdan gelen dekont dosyasını gizli kovaya yükler, kaydını açar ve yapay zekâ kontrolünü arka planda başlatır. */
 export async function uploadReceipt(supabase: SB, me: Me, o: {
   kind: "satis" | "reklam"; file: File; customerId?: number; saleId?: number | null;
-  adClientId?: number; period?: string | null; declared?: number | null;
+  adClientId?: number; period?: string | null; declared?: number | null; account?: string | null;
 }): Promise<{ error?: string }> {
   const f = o.file;
+  const accs = receiptAccounts(me);
+  if (accs.length && !accs.some((a) => a.key === o.account)) return { error: "Paranın geldiği hesabı seçin." };
   if (!f || !f.size) return { error: "Dosya seçin." };
   if (f.size > MAX) return { error: "Dosya 10 MB'tan büyük olamaz." };
   const ext = TYPES[f.type];
@@ -35,7 +40,7 @@ export async function uploadReceipt(supabase: SB, me: Me, o: {
     company_id: me.company_id, kind: o.kind, uploaded_by: me.id, path, sha256,
     file_name: f.name.slice(0, 200), mime: f.type, size_bytes: f.size,
     customer_id: o.kind === "satis" ? o.customerId : null, sale_id: o.kind === "satis" ? (o.saleId ?? null) : null,
-    ad_client_id: o.kind === "reklam" ? o.adClientId : null, period: o.period ?? null, declared_amount: o.declared ?? null,
+    ad_client_id: o.kind === "reklam" ? o.adClientId : null, period: o.period ?? null, declared_amount: o.declared ?? null, account_key: o.account ?? null,
   }).select("id").single();
   if (error || !row) {
     await supabase.storage.from("receipts").remove([path]);

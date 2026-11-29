@@ -5,7 +5,8 @@ import { can, getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, tl, todayIst } from "@/lib/format";
 import ReceiptGallery from "@/components/ReceiptGallery";
-import { RECEIPT_COLS, receiptUrls, type Receipt } from "@/lib/receipts";
+import { RECEIPT_COLS, receiptAccounts, receiptUrls, type Receipt } from "@/lib/receipts";
+import AccountSelect from "@/components/AccountSelect";
 import ActionForm from "@/components/ActionForm";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
@@ -43,6 +44,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { data: rcp } = await supabase.from("payment_receipts").select(RECEIPT_COLS).eq("customer_id", id).order("created_at", { ascending: false });
   const receipts = (rcp ?? []) as unknown as Receipt[];
   const rUrls = await receiptUrls(supabase, receipts.map((r) => r.path));
+  const accounts = receiptAccounts(me);
   const L = (cat: string) => (lookups ?? []).filter((l) => l.category === cat);
   const extra = (raw?.extra ?? {}) as Record<string, string>;
   const staff = isStaff(me.role);
@@ -204,7 +206,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
           <div className="card">
             <h2 className="mb-3 text-lg font-semibold">🧾 Dekontlar</h2>
-            <ReceiptGallery rows={receipts} urls={rUrls} sales={(sales ?? []).map((s) => ({ id: s.id, label: `${date(s.order_date)} · ${tl(s.amount)}` }))} />
+            <ReceiptGallery rows={receipts} urls={rUrls} accounts={accounts} sales={(sales ?? []).map((s) => ({ id: s.id, label: `${date(s.order_date)} · ${tl(s.amount)}` }))} />
             <details className="mt-3 text-sm" open={!receipts.length}>
               <summary className="cursor-pointer font-medium text-blue-700">Dekont ekle</summary>
               <ActionForm action={addReceipt} submitLabel="Dekontu yükle" className="mt-2 space-y-2">
@@ -215,6 +217,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                     <option value="">Satışa bağlama (ön ödeme / kapora)</option>
                   </select></div>
                 <div><label className="label">Dekonttaki tutar (boşsa satış tutarı)</label><input name="amount" inputMode="decimal" className="input" /></div>
+                <AccountSelect accounts={accounts} />
                 <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" required />
               </ActionForm>
             </details>
@@ -343,6 +346,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   ))}
                 </div></div>
               <textarea name="note" rows={2} className="input" placeholder="Satış notu" />
+              <AccountSelect accounts={accounts} required={false} />
               <div><label className="label">Dekont (Havale/EFT ise ekleyin)</label>
                 <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" /></div>
             </ActionForm>

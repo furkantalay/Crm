@@ -64,7 +64,7 @@ export async function addAdReceipt(_: S, f: FormData): Promise<S> {
   const month = formStr(f, "period");
   const supabase = await createClient();
   const r = await uploadReceipt(supabase, me, {
-    kind: "reklam", file, adClientId, period: month ? `${month}-01` : null, declared: formNum(f, "amount"),
+    kind: "reklam", file, adClientId, period: month ? `${month}-01` : null, declared: formNum(f, "amount"), account: formStr(f, "account"),
   });
   if (r.error) return { error: r.error };
   revalidatePath("/reklam-yonetimi");

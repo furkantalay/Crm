@@ -5,13 +5,14 @@ import { num, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { addAdClient, addAdReceipt, deactivateAdClient, updateAdClient } from "./actions";
 import ReceiptGallery from "@/components/ReceiptGallery";
-import { RECEIPT_COLS, receiptUrls, type Receipt } from "@/lib/receipts";
+import { RECEIPT_COLS, receiptAccounts, receiptUrls, type Receipt, type ReceiptAccount } from "@/lib/receipts";
+import AccountSelect from "@/components/AccountSelect";
 
 type SP = Promise<Record<string, string | undefined>>;
 type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean; payment_day: number | null };
 const STATUS: Record<string, string> = { devam: "Devam Ediyor", durdu: "Durduruldu", bitti: "Sonlandırıldı" };
 
-function AdTable({ rows, canDeactivate, receipts, urls }: { rows: Ad[]; canDeactivate: boolean; receipts: Receipt[]; urls: Record<string, string> }) {
+function AdTable({ rows, canDeactivate, receipts, urls, accounts }: { rows: Ad[]; canDeactivate: boolean; receipts: Receipt[]; urls: Record<string, string>; accounts: ReceiptAccount[] }) {
   const month = todayIst().slice(0, 7);
   return (
     <div className="space-y-2">
@@ -35,11 +36,12 @@ function AdTable({ rows, canDeactivate, receipts, urls }: { rows: Ad[]; canDeact
               🧾 Dekontlar ({receipts.filter((r) => r.ad_client_id === a.id).length})
             </summary>
             <div className="mt-2 space-y-3">
-              <ReceiptGallery rows={receipts.filter((r) => r.ad_client_id === a.id)} urls={urls} />
+              <ReceiptGallery rows={receipts.filter((r) => r.ad_client_id === a.id)} urls={urls} accounts={accounts} />
               <ActionForm action={addAdReceipt} submitLabel="Dekontu yükle" className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="ad_client_id" value={a.id} />
                 <div><label className="label">Hangi ay?</label><input type="month" name="period" defaultValue={month} className="input" required /></div>
                 <div><label className="label">Tutar (₺)</label><input name="amount" inputMode="decimal" defaultValue={a.monthly_fee} className="input w-32" /></div>
+                <AccountSelect accounts={accounts} />
                 <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-sm" required />
               </ActionForm>
             </div>
@@ -114,11 +116,11 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
       </div>
 
       <h2 className="text-xl font-semibold">Genel Reklam Yönetimi Kayıtları</h2>
-      <AdTable rows={pub} canDeactivate receipts={receipts} urls={urls} />
+      <AdTable rows={pub} canDeactivate receipts={receipts} urls={urls} accounts={receiptAccounts(me)} />
       {me.role === "admin" && (
         <>
           <h2 className="text-xl font-semibold">Admin Özel Kayıtlar</h2>
-          <AdTable rows={priv} canDeactivate receipts={receipts} urls={urls} />
+          <AdTable rows={priv} canDeactivate receipts={receipts} urls={urls} accounts={receiptAccounts(me)} />
         </>
       )}
     </div>

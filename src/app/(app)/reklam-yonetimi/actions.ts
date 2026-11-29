@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getMe, requirePerm } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formNum, formStr } from "@/lib/data";
+import { uploadReceipt } from "@/lib/receipts";
 
 type S = { ok?: string; error?: string } | null;
 const ALLOWED = ["admin", "yonetici", "dataci"];
@@ -52,4 +53,21 @@ export async function deactivateAdClient(_: S, f: FormData): Promise<S> {
   revalidatePath("/reklam-yonetimi");
   revalidatePath("/");
   return { ok: "Pasife alındı." };
+}
+
+export async function addAdReceipt(_: S, f: FormData): Promise<S> {
+  const me = await getMe(); await requirePerm("ads");
+  if (!ALLOWED.includes(me.role)) return { error: "Yetkiniz yok." };
+  const file = f.get("receipt");
+  if (!(file instanceof File) || !file.size) return { error: "Dekont dosyasını seçin." };
+  const adClientId = Number(f.get("ad_client_id"));
+  const month = formStr(f, "period");
+  const supabase = await createClient();
+  const r = await uploadReceipt(supabase, me, {
+    kind: "reklam", file, adClientId, period: month ? `${month}-01` : null, declared: formNum(f, "amount"),
+  });
+  if (r.error) return { error: r.error };
+  revalidatePath("/reklam-yonetimi");
+  revalidatePath("/dekontlar");
+  return { ok: "Dekont eklendi. Ödeme görevi kapandı, Furkan Bey'e bildirim gitti." };
 }

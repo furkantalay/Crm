@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { can, getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, tl, todayIst } from "@/lib/format";
+import ReceiptGallery from "@/components/ReceiptGallery";
+import { RECEIPT_COLS, receiptUrls, type Receipt } from "@/lib/receipts";
 import ActionForm from "@/components/ActionForm";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
 import SalesCoach, { type CoachRow } from "@/components/SalesCoach";
 import PaymentProviderFields from "@/components/PaymentProviderFields";
-import { addInteraction, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
+import { addInteraction, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
 import { addMeeting } from "../../toplantilar/actions";
@@ -38,6 +40,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     supabase.from("customer_ai").select("score, label, grp, reason, next_step, summary, scored_at, summarized_at").eq("customer_id", id).maybeSingle(),
     supabase.from("sales_coach").select("mode, question, advice, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  const { data: rcp } = await supabase.from("payment_receipts").select(RECEIPT_COLS).eq("customer_id", id).order("created_at", { ascending: false });
+  const receipts = (rcp ?? []) as unknown as Receipt[];
+  const rUrls = await receiptUrls(supabase, receipts.map((r) => r.path));
   const L = (cat: string) => (lookups ?? []).filter((l) => l.category === cat);
   const extra = (raw?.extra ?? {}) as Record<string, string>;
   const staff = isStaff(me.role);
@@ -188,10 +193,31 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   <li key={s.id} className="py-2">
                     <div className="flex justify-between font-medium"><span>{date(s.order_date)} · {s.seller_name}</span><span>{tl(s.amount)}</span></div>
                     <div className="text-xs text-slate-500">{s.products ?? "-"} · {s.sale_source ?? "-"} · {s.payment_method ?? "-"}{s.installments ? ` / ${s.installments} taksit` : ""}</div>
+                    {receipts.some((r) => r.sale_id === s.id)
+                      ? <div className="mt-1 text-xs text-green-700">🧾 Dekont var</div>
+                      : /havale|eft/i.test(s.payment_method ?? "") && <div className="mt-1 text-xs font-medium text-amber-700">Dekont eklenmemiş</div>}
                   </li>
                 ))}
               </ul>
             ) : <p className="text-sm text-slate-500">Satış yok.</p>}
+          </div>
+
+          <div className="card">
+            <h2 className="mb-3 text-lg font-semibold">🧾 Dekontlar</h2>
+            <ReceiptGallery rows={receipts} urls={rUrls} sales={(sales ?? []).map((s) => ({ id: s.id, label: `${date(s.order_date)} · ${tl(s.amount)}` }))} />
+            <details className="mt-3 text-sm" open={!receipts.length}>
+              <summary className="cursor-pointer font-medium text-blue-700">Dekont ekle</summary>
+              <ActionForm action={addReceipt} submitLabel="Dekontu yükle" className="mt-2 space-y-2">
+                <input type="hidden" name="customer_id" value={c.id} />
+                <div><label className="label">Hangi satış?</label>
+                  <select name="sale_id" className="input" defaultValue={sales?.[0]?.id ?? ""}>
+                    {(sales ?? []).map((s) => <option key={s.id} value={s.id}>{date(s.order_date)} · {tl(s.amount)}</option>)}
+                    <option value="">Satışa bağlama (ön ödeme / kapora)</option>
+                  </select></div>
+                <div><label className="label">Dekonttaki tutar (boşsa satış tutarı)</label><input name="amount" inputMode="decimal" className="input" /></div>
+                <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" required />
+              </ActionForm>
+            </details>
           </div>
 
           <div className="card">
@@ -317,6 +343,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   ))}
                 </div></div>
               <textarea name="note" rows={2} className="input" placeholder="Satış notu" />
+              <div><label className="label">Dekont (Havale/EFT ise ekleyin)</label>
+                <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" /></div>
             </ActionForm>
           </div>
         </div>

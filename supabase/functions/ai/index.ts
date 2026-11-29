@@ -5,6 +5,7 @@
 //  action "assistant" (oturum, admin/yönetici): { text, people } → serbest metni görevlere/notlara böler
 //  action "summary" (oturum): { customer_id } → not geçmişi özeti + puan + sonraki adım (yalnızca datayı görebilen kullanıcı)
 //  action "eod_advice" (x-sync-token, gün sonu cron'u tetikler): { company_id, day, notify? } → kanıta dayalı yarın tavsiyeleri
+//  action "receipt_check" (oturum ya da x-sync-token): { receipt_id } → dekontu okur (tutar, tarih, gönderen, işlem no), kayıtla karşılaştırır
 //  action "coach"   (oturum): { customer_id, mode: "pre"|"post", question? } → satış koçu tavsiyesi (sales_coach tablosuna kaydedilir)
 // Modele soyad, telefon, e-posta GÖNDERİLMEZ (koçta yalnız hitap için ilk ad gider).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -235,6 +236,73 @@ Deno.serve(async (req) => {
       const ids: number[] = await rpc("ai_score_queue", { p_limit: Math.min(Number(body.limit) || 20, 40) });
       const n = await score(ids);
       return json({ ok: true, queued: ids.length, scored: n });
+    }
+
+    if (action === "receipt_check") {
+      // Dekontu okur ve kayıtla karşılaştırır. Modele müşteri adı gönderilmez; isim karşılaştırması burada yapılır.
+      const id = Number(body.receipt_id);
+      if (!id) return json({ error: "geçersiz" }, 400);
+      const ctx = await rpc("receipt_context", { p_id: id });
+      if (!ctx) return json({ error: "bulunamadı" }, 404);
+      const [ctrl] = await db("sync_control?name=eq.ai&select=token");
+      const viaToken = ctrl && req.headers.get("x-sync-token") === ctrl.token;
+      if (!viaToken) {
+        const me = await caller(req);
+        if (!me || me.company_id !== ctx.company_id) return json({ error: "Yetkisiz." }, 403);
+      }
+      const fr = await fetch(`${URL_}/storage/v1/object/receipts/${ctx.path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
+      if (!fr.ok) return json({ error: "dosya okunamadı" }, 502);
+      const bytes = new Uint8Array(await fr.arrayBuffer());
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const b64 = btoa(bin);
+      const media = ctx.mime === "application/pdf"
+        ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } }
+        : { type: "image", source: { type: "base64", media_type: ctx.mime, data: b64 } };
+      const schema = { type: "object", properties: {
+        dekont_mu: { type: "boolean", description: "Bu bir banka dekontu / ödeme belgesi mi" },
+        tutar: { type: "number", description: "Gönderilen tutar, TL, ondalık nokta ile (ör. 23500.00)" },
+        para_birimi: { type: "string" }, tarih: { type: "string", description: "İşlem tarihi GG.AA.YYYY" },
+        gonderen: { type: "string", description: "Gönderen / borçlu ad soyad ya da unvan" },
+        alici: { type: "string", description: "Alıcı ad soyad ya da unvan" }, alici_iban_son4: { type: "string" },
+        banka: { type: "string" }, aciklama: { type: "string", description: "Dekonttaki açıklama alanı" },
+        islem_no: { type: "string", description: "İşlem / referans / sorgu numarası" },
+      }, required: ["dekont_mu"] };
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODEL, max_tokens: 800,
+          system: "Türk bankası havale/EFT/FAST dekontunu oku ve read_receipt aracıyla alanları doldur. Göremediğin alanı boş bırak, tahmin etme. Tutarı Türkçe biçimden (23.500,00) sayıya çevir (23500).",
+          messages: [{ role: "user", content: [media, { type: "text", text: "Bu belgeyi oku." }] }],
+          tools: [{ name: "read_receipt", description: "Dekont alanları", input_schema: schema }],
+          tool_choice: { type: "tool", name: "read_receipt" } }),
+      });
+      const rb = await r.json().catch(() => ({}));
+      const got = ((rb.content ?? []) as any[]).find((c) => c.type === "tool_use")?.input;
+      if (!r.ok || !got || !got.dekont_mu) {
+        await rpc("receipt_check_save", { p_id: id, p_status: "okunamadi", p_result: { ozet: got && !got.dekont_mu ? "Belge dekont gibi görünmüyor." : "Dekont okunamadı.", hata: r.ok ? null : rb?.error?.message ?? null } });
+        return json({ ok: true, status: "okunamadi" });
+      }
+      const norm = (x: string) => String(x ?? "").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i").replace(/[^a-z0-9 ]/g, " ");
+      const toks = (x: string) => new Set(norm(x).split(/\s+/).filter((t) => t.length >= 3 && !["ltd", "sti", "san", "tic", "a.s"].includes(t)));
+      const sender = toks(got.gonderen ?? "");
+      const names = [ctx.customer_name, ctx.payer_name, ctx.brand, ctx.ad_notes].filter(Boolean).map((n: string) => toks(n));
+      const nameHit = sender.size ? names.some((n) => [...n].some((t) => sender.has(t))) : null;
+      const expected = Number(ctx.sale_amount ?? ctx.declared_amount ?? (ctx.kind === "reklam" ? ctx.monthly_fee : 0)) || null;
+      const amountOk = expected != null && got.tutar != null ? Math.abs(Number(got.tutar) - expected) <= 1 : null;
+      const refDup = got.islem_no ? await rpc("receipt_ref_duplicate", { p_id: id, p_ref: String(got.islem_no) }) : null;
+      const issues: string[] = [];
+      if (amountOk === false) issues.push(`Tutar farklı: dekontta ${Number(got.tutar).toLocaleString("tr-TR")} ₺, kayıtta ${expected!.toLocaleString("tr-TR")} ₺`);
+      if (ctx.duplicate_of) issues.push(`Aynı dosya daha önce yüklenmiş (#${ctx.duplicate_of})`);
+      if (refDup) issues.push(`Aynı işlem numarası başka dekontta var (#${refDup})`);
+      if (got.para_birimi && !/tl|try|₺/i.test(got.para_birimi)) issues.push(`Para birimi ${got.para_birimi}`);
+      const recv = (ctx.receivers ?? []) as string[];
+      if (recv.length && got.alici && !recv.some((n) => [...toks(n)].some((t) => toks(got.alici).has(t)))) issues.push(`Alıcı şirket hesabı gibi görünmüyor: ${got.alici}`);
+      const notes: string[] = [];
+      if (nameHit === false) notes.push("Gönderen adı müşteri adından farklı (başkası ödemiş olabilir)");
+      const status = issues.length ? "uyusmazlik" : "uygun";
+      const result = { ...got, beklenen: expected, isim_uyumu: nameHit == null ? null : nameHit ? "ayni" : "farkli",
+        ozet: [...issues, ...notes].join(" · ") || "Tutar kayıtla aynı.", model: rb.model };
+      await rpc("receipt_check_save", { p_id: id, p_status: status, p_result: result });
+      return json({ ok: true, status, result });
     }
 
     if (action === "assistant") {

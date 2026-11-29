@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { requirePerm, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { num, tl } from "@/lib/format";
+import { num, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
-import { addAdClient, deactivateAdClient, updateAdClient } from "./actions";
+import { addAdClient, addAdReceipt, deactivateAdClient, updateAdClient } from "./actions";
+import ReceiptGallery from "@/components/ReceiptGallery";
+import { RECEIPT_COLS, receiptUrls, type Receipt } from "@/lib/receipts";
 
 type SP = Promise<Record<string, string | undefined>>;
 type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean; payment_day: number | null };
 const STATUS: Record<string, string> = { devam: "Devam Ediyor", durdu: "Durduruldu", bitti: "Sonlandırıldı" };
 
-function AdTable({ rows, canDeactivate }: { rows: Ad[]; canDeactivate: boolean }) {
+function AdTable({ rows, canDeactivate, receipts, urls }: { rows: Ad[]; canDeactivate: boolean; receipts: Receipt[]; urls: Record<string, string> }) {
+  const month = todayIst().slice(0, 7);
   return (
     <div className="space-y-2">
       {rows.map((a) => (
@@ -27,6 +30,20 @@ function AdTable({ rows, canDeactivate }: { rows: Ad[]; canDeactivate: boolean }
               <div className="col-span-2 md:col-span-1"><label className="label">Notlar</label><textarea name="notes" defaultValue={a.notes ?? ""} rows={1} className="input" /></div>
             </div>
           </ActionForm>
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer font-medium text-blue-700">
+              🧾 Dekontlar ({receipts.filter((r) => r.ad_client_id === a.id).length})
+            </summary>
+            <div className="mt-2 space-y-3">
+              <ReceiptGallery rows={receipts.filter((r) => r.ad_client_id === a.id)} urls={urls} />
+              <ActionForm action={addAdReceipt} submitLabel="Dekontu yükle" className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="ad_client_id" value={a.id} />
+                <div><label className="label">Hangi ay?</label><input type="month" name="period" defaultValue={month} className="input" required /></div>
+                <div><label className="label">Tutar (₺)</label><input name="amount" inputMode="decimal" defaultValue={a.monthly_fee} className="input w-32" /></div>
+                <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="text-sm" required />
+              </ActionForm>
+            </div>
+          </details>
           {canDeactivate && (
             <ActionForm action={deactivateAdClient} submitLabel="Pasife Al" className="mt-2" confirm={`${a.brand} pasife alınsın mı?`}>
               <input type="hidden" name="id" value={a.id} />
@@ -49,6 +66,12 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
   const all = (data ?? []) as Ad[];
   const pub = all.filter((a) => !a.is_admin_private);
   const priv = all.filter((a) => a.is_admin_private);
+  const { data: rcp } = all.length
+    ? await supabase.from("payment_receipts").select(RECEIPT_COLS).eq("kind", "reklam").in("ad_client_id", all.map((a) => a.id))
+        .order("created_at", { ascending: false }).limit(500)
+    : { data: [] };
+  const receipts = (rcp ?? []) as unknown as Receipt[];
+  const urls = await receiptUrls(supabase, receipts.map((r) => r.path));
   const sum = (a: Ad[]) => a.reduce((s, r) => s + Number(r.monthly_fee), 0);
 
   return (
@@ -91,11 +114,11 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
       </div>
 
       <h2 className="text-xl font-semibold">Genel Reklam Yönetimi Kayıtları</h2>
-      <AdTable rows={pub} canDeactivate />
+      <AdTable rows={pub} canDeactivate receipts={receipts} urls={urls} />
       {me.role === "admin" && (
         <>
           <h2 className="text-xl font-semibold">Admin Özel Kayıtlar</h2>
-          <AdTable rows={priv} canDeactivate />
+          <AdTable rows={priv} canDeactivate receipts={receipts} urls={urls} />
         </>
       )}
     </div>

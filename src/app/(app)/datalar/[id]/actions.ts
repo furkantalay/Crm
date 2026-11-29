@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formNum, formStr } from "@/lib/data";
+import { uploadReceipt } from "@/lib/receipts";
 
 export type ActionState = { ok?: string; error?: string } | null;
 
@@ -58,10 +59,35 @@ export async function addSale(_: ActionState, form: FormData): Promise<ActionSta
     company_id: me.company_id, customer_id: customerId, user_id: me.id, status_id: won?.id ?? null,
     channel: "Satış", note: `Satış eklendi: ${amount.toLocaleString("tr-TR")} ₺`,
   });
+  const receipt = form.get("receipt");
+  let receiptMsg = "";
+  if (receipt instanceof File && receipt.size > 0) {
+    const r = await uploadReceipt(supabase, me, { kind: "satis", file: receipt, customerId, saleId: sale.id, declared: amount });
+    receiptMsg = r.error ? ` Dekont eklenemedi: ${r.error}` : " Dekont eklendi, tutar kontrol ediliyor.";
+  }
   revalidatePath(`/datalar/${customerId}`);
   revalidatePath("/satislar");
   revalidatePath("/");
-  return { ok: "Satış kaydedildi." };
+  return { ok: "Satış kaydedildi." + receiptMsg };
+}
+
+export async function addReceipt(_: ActionState, form: FormData): Promise<ActionState> {
+  const me = await getMe();
+  const supabase = await createClient();
+  const customerId = Number(form.get("customer_id"));
+  const file = form.get("receipt");
+  if (!(file instanceof File) || !file.size) return { error: "Dekont dosyasını seçin." };
+  const saleId = Number(form.get("sale_id")) || null;
+  let declared = numOf(form, "amount");
+  if (!declared && saleId) {
+    const { data: s } = await supabase.from("sales").select("amount").eq("id", saleId).maybeSingle();
+    declared = s?.amount ?? null;
+  }
+  const r = await uploadReceipt(supabase, me, { kind: "satis", file, customerId, saleId, declared });
+  if (r.error) return { error: r.error };
+  revalidatePath(`/datalar/${customerId}`);
+  revalidatePath("/dekontlar");
+  return { ok: "Dekont eklendi. Yapay zekâ tutarı ve gönderen adını kontrol ediyor." };
 }
 
 export async function updateAssignment(_: ActionState, form: FormData): Promise<ActionState> {

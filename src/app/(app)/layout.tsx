@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/gun-sonu", label: "📊 Gün sonu", show: r === "admin" },
     { href: "/bugun", label: "Bugünüm", show: r === "satisci" },
     { href: "/gorevler", label: "Görevlerim", show: r !== "admin" },
+    { href: "/sicak-liste", label: "🔥 Sıcak liste", show: r === "satisci" || manager },
     { href: "/", label: "Panel", show: true },
     { href: "/ekip", label: "Ekip Durumu", show: manager },
     { href: "/dagitim", label: "Data Dağıtımı", show: manager },

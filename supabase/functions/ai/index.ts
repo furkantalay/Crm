@@ -134,6 +134,7 @@ fiyatlama ve paketleme, ürün karması (hangi ürün/paket öne çıkarılmalı
 - Aynı kurallar geçerli: her madde somut sayıya dayanır, yalnız verilen veriyle hesap yap (oran, fark, yüzde hesaplayabilirsin; hesabı kanıtta göster).
 - "hazir_bulgular" doğrulanmış karşılaştırmalardır; ticari tavsiyelerde önce bunlardaki en büyük sapmayı ele al.
 - Dönemleri karıştırma: adı "_90_gun" ile bitenler son 90 gün, "_30_gun" son 30 gün, "ay_ici" bu ayın başından bugüne. Kanıtta dönemi doğru yaz.
+- Ayın kalan iş günü = aydaki_is_gunu − ayin_gecen_is_gunu. Hedefleri buna göre ver.
 - Faiz, enflasyon, kur, piyasa gibi verilmeyen makroekonomik bilgi kullanma.
 - Reklam "tamamen tahmini" ise ROAS ve reklam/ciro oranı tahmini bütçeye göredir; bunu belirt, kesin karar önerme.
 - Prim verisi eksik olabilir (yalnız sisteme işlenen primler); brüt marjı yorumlarken bunu hesaba kat.
@@ -200,10 +201,11 @@ Deno.serve(async (req) => {
       }
       const payload = JSON.stringify({ ...ctx, ticari_veri: biz, hazir_bulgular: bulgular, dunku_ticari_basliklar: dunku });
       const tool = { name: "save_advice", schema: EOD_SCHEMA };
-      const res = await claude(EOD, payload, 4000, tool, EOD_MODEL).catch(() => claude(EOD, payload, 4000, tool));
+      let modelErr: string | null = null;
+      const res = await claude(EOD, payload, 4000, tool, EOD_MODEL).catch((e) => { modelErr = String(e?.message ?? e).slice(0, 300); return claude(EOD, payload, 4000, tool); });
       const input = res.input;
       if (!input?.tavsiyeler?.length) return json({ error: "tavsiye üretilemedi" }, 502);
-      const advice = { ...input, model: res.model, olusturma: new Date().toISOString() };
+      const advice = { ...input, model: res.model, ...(modelErr ? { model_hata: modelErr } : {}), olusturma: new Date().toISOString() };
       const sent = await rpc("eod_advice_save", { p_company: company, p_day: day, p_advice: advice, p_notify: body.notify !== false });
       return json({ ok: true, sent, advice });
     }

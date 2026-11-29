@@ -6,7 +6,7 @@ import ActionForm from "@/components/ActionForm";
 import { addAdClient, deactivateAdClient, updateAdClient } from "./actions";
 
 type SP = Promise<Record<string, string | undefined>>;
-type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean };
+type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean; payment_day: number | null };
 const STATUS: Record<string, string> = { devam: "Devam Ediyor", durdu: "Durduruldu", bitti: "Sonlandırıldı" };
 
 function AdTable({ rows, canDeactivate }: { rows: Ad[]; canDeactivate: boolean }) {
@@ -16,10 +16,11 @@ function AdTable({ rows, canDeactivate }: { rows: Ad[]; canDeactivate: boolean }
         <div key={a.id} className="card p-3">
           <ActionForm action={updateAdClient} submitLabel="Güncelle" resetOnSuccess={false} className="space-y-2">
             <input type="hidden" name="id" value={a.id} />
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
               <div className="col-span-2 md:col-span-1"><label className="label">Marka</label><input name="brand" defaultValue={a.brand} className="input" /></div>
               <div><label className="label">Başlangıç</label><input type="date" name="started_at" defaultValue={a.started_at ?? ""} className="input" /></div>
               <div><label className="label">Aylık ödeme (₺)</label><input name="monthly_fee" defaultValue={a.monthly_fee} inputMode="decimal" className="input" /></div>
+              <div><label className="label">Ödeme günü (ayın)</label><input type="number" min={1} max={31} name="payment_day" defaultValue={a.payment_day ?? ""} className="input" /></div>
               <div><label className="label">Durum</label>
                 <select name="status" defaultValue={a.status} className="input">{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
               <div><label className="label">Bitiş</label><input type="date" name="ended_at" defaultValue={a.ended_at ?? ""} className="input" /></div>
@@ -70,15 +71,16 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <button className="btn">Filtrele</button><Link href="/reklam-yonetimi" className="btn-light">Temizle</Link>
       </form>
-      <p className="text-sm text-slate-600">Genel marka kayıtları Datacı, Yönetici ve Admin tarafından görünür. Admin özel kayıtları ayrı tabloda durur ve genel toplam değerlerine dahil edilmez.</p>
+      <p className="text-sm text-slate-600">💳 Her müşterinin ödeme gününde (boşsa başlangıç tarihinin günü) Furkan Bey'e bildirim gider ve sorumlu personele "Ödeme ne oldu?" görevi açılır. Genel marka kayıtları Datacı, Yönetici ve Admin tarafından görünür. Admin özel kayıtları ayrı tabloda durur ve genel toplam değerlerine dahil edilmez.</p>
 
       <div className="card">
         <h2 className="mb-3 text-lg font-semibold">Yeni Kayıt</h2>
         <ActionForm action={addAdClient} submitLabel="Ekle" className="space-y-2">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
             <div className="col-span-2 md:col-span-1"><label className="label">Marka</label><input name="brand" className="input" required /></div>
             <div><label className="label">Başlangıç</label><input type="date" name="started_at" className="input" /></div>
             <div><label className="label">Aylık ödeme (₺)</label><input name="monthly_fee" inputMode="decimal" className="input" /></div>
+            <div><label className="label">Ödeme günü (ayın)</label><input type="number" min={1} max={31} name="payment_day" placeholder="Başlangıç günü" className="input" /></div>
             <div><label className="label">Durum</label>
               <select name="status" defaultValue="devam" className="input">{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
             <div><label className="label">Bitiş</label><input type="date" name="ended_at" className="input" /></div>

@@ -16,6 +16,7 @@ function fields(f: FormData) {
     status: formStr(f, "status") ?? "devam",
     ended_at: formStr(f, "ended_at"),
     notes: formStr(f, "notes"),
+    payment_day: (() => { const d = formNum(f, "payment_day"); return d && d >= 1 && d <= 31 ? Math.round(d) : null; })(),
   };
 }
 

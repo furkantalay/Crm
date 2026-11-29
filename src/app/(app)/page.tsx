@@ -42,7 +42,6 @@ export default async function PanelPage() {
   const sellers = (summary.data ?? []).filter((s) => isStaff(me.role) || s.seller_id === me.id);
   const manager = me.role === "admin" || me.role === "yonetici";
   const seeNet = can(me, "net") || me.role === "satisci";
-  const seeAds = can(me, "ads");
   const prim = manager && can(me, "prim") ? new Map((await loadCommissions(todayIst().slice(0, 7))).rows.map((r) => [r.seller_id, r])) : null;
   type Mine = { total: number | null; sale_count: number | null; tier_kind: string | null; tier_value: number | null; monthly_commission: number | null;
     daily_commission: number | null; daily_bonus_days: number | null; next_tier_min: number | null; to_next_tier: number | null;

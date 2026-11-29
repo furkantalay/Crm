@@ -71,7 +71,7 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
             {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <button className="btn">Filtrele</button><Link href="/reklam-yonetimi" className="btn-light">Temizle</Link>
       </form>
-      <p className="text-sm text-slate-600">💳 Her müşterinin ödeme gününde (boşsa başlangıç tarihinin günü) Furkan Bey'e bildirim gider ve sorumlu personele "Ödeme ne oldu?" görevi açılır. Genel marka kayıtları Datacı, Yönetici ve Admin tarafından görünür. Admin özel kayıtları ayrı tabloda durur ve genel toplam değerlerine dahil edilmez.</p>
+      <p className="text-sm text-slate-600">💳 Her müşterinin ödeme gününde (boşsa başlangıç tarihinin günü) Furkan Bey&apos;e bildirim gider ve sorumlu personele &ldquo;Ödeme ne oldu?&rdquo; görevi açılır. Genel marka kayıtları Datacı, Yönetici ve Admin tarafından görünür. Admin özel kayıtları ayrı tabloda durur ve genel toplam değerlerine dahil edilmez.</p>
 
       <div className="card">
         <h2 className="mb-3 text-lg font-semibold">Yeni Kayıt</h2>

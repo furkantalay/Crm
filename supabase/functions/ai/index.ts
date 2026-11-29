@@ -46,7 +46,9 @@ async function claude(system: string, user: string, maxTokens: number, tool?: { 
     headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }],
-      ...(tool ? { tools: [{ name: tool.name, description: "Sonucu kaydet", input_schema: tool.schema }], tool_choice: { type: "tool", name: tool.name } } : {}),
+      // Büyük modeller zorunlu araç seçimini desteklemiyor: onlarda "auto" + talimat
+      ...(tool ? { tools: [{ name: tool.name, description: "Sonucu kaydet", input_schema: tool.schema }],
+        tool_choice: model === MODEL ? { type: "tool", name: tool.name } : { type: "auto" } } : {}),
     }),
   });
   const b = await r.json().catch(() => ({}));
@@ -134,7 +136,8 @@ fiyatlama ve paketleme, ürün karması (hangi ürün/paket öne çıkarılmalı
 - Aynı kurallar geçerli: her madde somut sayıya dayanır, yalnız verilen veriyle hesap yap (oran, fark, yüzde hesaplayabilirsin; hesabı kanıtta göster).
 - "hazir_bulgular" doğrulanmış karşılaştırmalardır; ticari tavsiyelerde önce bunlardaki en büyük sapmayı ele al.
 - Dönemleri karıştırma: adı "_90_gun" ile bitenler son 90 gün, "_30_gun" son 30 gün, "ay_ici" bu ayın başından bugüne. Kanıtta dönemi doğru yaz.
-- Ayın kalan iş günü = aydaki_is_gunu − ayin_gecen_is_gunu. Hedefleri buna göre ver.
+- Ayın kalan iş günü hazir_bulgular'da yazar; hedefleri buna göre ver, hesabı metne yazma.
+- Raporu Furkan Bey okur; "yapilacak" alanında işi yapacak kişiyi (Furkan Bey, Merve, satışçı adı) yaz, "müdür" deme.
 - Faiz, enflasyon, kur, piyasa gibi verilmeyen makroekonomik bilgi kullanma.
 - Reklam "tamamen tahmini" ise ROAS ve reklam/ciro oranı tahmini bütçeye göredir; bunu belirt, kesin karar önerme.
 - Prim verisi eksik olabilir (yalnız sisteme işlenen primler); brüt marjı yorumlarken bunu hesaba kat.
@@ -199,10 +202,13 @@ Deno.serve(async (req) => {
         const d = pct(biz.ay_sonu_ciro_tahmini, biz.basabas.gereken_aylik_ciro) ?? 0;
         bulgular.push(`Başabaş için gereken aylık ciro yaklaşık ${tl(biz.basabas.gereken_aylik_ciro)} (sabit gider + reklam bütçesi, prim ve ödeme komisyonu sonrası); ay sonu tahmini bunun %${Math.abs(d)} ${d >= 0 ? "üstünde" : "altında"}.`);
       }
+      if (biz?.aydaki_is_gunu != null && biz?.ayin_gecen_is_gunu != null) bulgular.push(`Ayın kalan iş günü: ${biz.aydaki_is_gunu - biz.ayin_gecen_is_gunu}.`);
       const payload = JSON.stringify({ ...ctx, ticari_veri: biz, hazir_bulgular: bulgular, dunku_ticari_basliklar: dunku });
       const tool = { name: "save_advice", schema: EOD_SCHEMA };
       let modelErr: string | null = null;
-      const res = await claude(EOD, payload, 4000, tool, EOD_MODEL).catch((e) => { modelErr = String(e?.message ?? e).slice(0, 300); return claude(EOD, payload, 4000, tool); });
+      const res = await claude(`${EOD}\nYanıtını MUTLAKA save_advice aracını çağırarak ver; düz metin yazma.`, payload, 6000, tool, EOD_MODEL)
+        .then((r) => { if (!r.input?.tavsiyeler?.length) throw new Error("araç çağrılmadı"); return r; })
+        .catch((e) => { modelErr = String(e?.message ?? e).slice(0, 300); return claude(EOD, payload, 4000, tool); });
       const input = res.input;
       if (!input?.tavsiyeler?.length) return json({ error: "tavsiye üretilemedi" }, 502);
       const advice = { ...input, model: res.model, ...(modelErr ? { model_hata: modelErr } : {}), olusturma: new Date().toISOString() };

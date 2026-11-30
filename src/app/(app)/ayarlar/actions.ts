@@ -139,7 +139,7 @@ export async function saveTeamGoal(_: S, f: FormData): Promise<S> {
 
 /** Satışçıların kişisel aylık hedefleri. Boş bırakılan satışçının o ayki hedefi silinir. */
 export async function saveSellerGoals(_: S, f: FormData): Promise<S> {
-  const me = await requireRole(["admin"]);
+  const me = await requireRole(["admin", "yonetici"]);
   const month = String(f.get("month") ?? "");
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Ay seçin." };
   const supabase = await createClient();

@@ -67,7 +67,7 @@ export default async function SettingsPage() {
         );
       })()}
 
-      {me.role === "admin" && (
+      {(me.role === "admin" || me.role === "yonetici") && (
         <div className="card">
           <h2 className="mb-1 text-lg font-semibold">⭐ Satışçıların kişisel hedefleri</h2>
           <p className="mb-3 text-sm text-slate-600">Ekip hedefinin yanında her satışçının kendi aylık hedefi. Satışçı yalnız kendi hedefini ve ilerlemesini ana ekranında görür; %50 ve %100&apos;de kendisine kutlama gelir. Boş bırakılan kişinin o ayki hedefi kalkar.</p>

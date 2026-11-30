@@ -13,6 +13,6 @@ create policy sg_read on seller_goals for select to authenticated
   using (company_id = (select current_company_id()) and (user_id = auth.uid() or (select current_user_role()) in ('admin', 'yonetici')));
 drop policy if exists sg_write on seller_goals;
 create policy sg_write on seller_goals for all to authenticated
-  using (company_id = (select current_company_id()) and (select current_user_role()) = 'admin')
-  with check (company_id = (select current_company_id()) and (select current_user_role()) = 'admin');
+  using (company_id = (select current_company_id()) and (select current_user_role()) in ('admin', 'yonetici'))
+  with check (company_id = (select current_company_id()) and (select current_user_role()) in ('admin', 'yonetici'));
 -- gamify_personal_goal() tetikleyicisi ve home_fun().my_goal: canlı tanım (pg_get_functiondef)

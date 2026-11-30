@@ -82,7 +82,7 @@ begin
     insert into notifications (company_id, user_id, title, body, link, kind)
     values (s.company_id, s.seller_id,
             coalesce(p_emoji, '💬') || ' ' || initcap(split_part(v_me, ' ', 1)) || ' seni tebrik etti!',
-            coalesce(v_msg, 'Satışına tepki verdi'), '/satis-duvari?s=' || p_sale, 'satis_duyuru');
+            coalesce(v_msg, 'Satışına tepki verdi'), '/satis-duvari?s=' || p_sale, 'tebrik');
   end if;
   return jsonb_build_object('durum', 'eklendi');
 end $$;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { sellersWithSales } from "@/lib/data";
 import { date, monthStartIst, num, tl, todayIst } from "@/lib/format";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -13,8 +14,8 @@ export default async function SatislarPage({ searchParams }: { searchParams: SP 
   const from = sp.bas || monthStartIst();
   const to = sp.bit || todayIst();
 
-  const [{ data: sellers }, { data: lookups }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name").eq("role", "satisci").order("full_name"),
+  const [sellers, { data: lookups }] = await Promise.all([
+    isStaff(me.role) ? sellersWithSales(from, to, sp.satisci) : Promise.resolve([]),
     supabase.from("lookups").select("id, category, label").in("category", ["sale_source", "data_type"]).order("sort_order"),
   ]);
 

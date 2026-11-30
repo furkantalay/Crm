@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 const COLORS = ["#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#facc15", "#ec4899"];
 
 /** Satış kutlaması: tam ekran konfeti + büyük tebrik yazısı. */
-export default function Celebration({ title, body, onClose }: { title: string; body: string | null; onClose: () => void }) {
+export default function Celebration({ title, body, onClose, team, onCheer }: { title: string; body: string | null; onClose: () => void; team?: boolean; onCheer?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -48,11 +48,18 @@ export default function Celebration({ title, body, onClose }: { title: string; b
       <div className="relative max-w-lg animate-[pop_.5s_ease-out] rounded-3xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 p-1 shadow-2xl"
            onClick={(e) => e.stopPropagation()}>
         <div className="rounded-[1.4rem] bg-white px-8 py-8 text-center">
-          <div className="text-7xl">🏆</div>
+          <div className="text-7xl">{team ? "🔔" : "🏆"}</div>
           <div className="mt-3 text-3xl font-black tracking-tight text-slate-900">{title}</div>
-          {body && <div className="mt-3 space-y-1 text-base text-slate-700">{body.split(" · ").map((x, i) => <div key={i}>{x}</div>)}</div>}
-          <div className="mt-4 text-lg font-semibold text-orange-600">Harikasın, böyle devam! 🚀</div>
-          <button type="button" onClick={onClose} className="mt-6 rounded-full bg-slate-900 px-8 py-3 text-lg font-bold text-white hover:bg-slate-700">Devam 💪</button>
+          {body && <div className="mt-3 space-y-1 text-base text-slate-700">{body.split(" · ").filter((x) => !x.startsWith("Tebrik etmek")).map((x, i) => <div key={i}>{x}</div>)}</div>}
+          <div className="mt-4 text-lg font-semibold text-orange-600">{team ? "Sıra sende! Bugün sen de bir satış çıkar 🚀" : "Harikasın, böyle devam! 🚀"}</div>
+          {team ? (
+            <div className="mt-6 flex justify-center gap-2">
+              <button type="button" onClick={onCheer} className="rounded-full bg-fuchsia-600 px-6 py-3 text-lg font-bold text-white hover:bg-fuchsia-700">👏 Tebrik et</button>
+              <button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-6 py-3 text-lg font-bold text-white hover:bg-slate-700">Devam 💪</button>
+            </div>
+          ) : (
+            <button type="button" onClick={onClose} className="mt-6 rounded-full bg-slate-900 px-8 py-3 text-lg font-bold text-white hover:bg-slate-700">Devam 💪</button>
+          )}
         </div>
       </div>
       <style>{`@keyframes pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}`}</style>

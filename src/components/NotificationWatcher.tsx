@@ -25,7 +25,7 @@ function blink(text: string) {
 const IMPORTANT = new Set(["gorev", "program", "odeme"]);
 const STYLE: Record<string, string> = {
   gorev: "border-l-8 border-amber-500 bg-amber-50", program: "border-l-8 border-red-500 bg-red-50",
-  odeme: "border-l-8 border-green-600 bg-green-50", kutlama: "border-l-8 border-fuchsia-500 bg-fuchsia-50", satis_duyuru: "border-l-8 border-amber-400 bg-amber-50",
+  odeme: "border-l-8 border-green-600 bg-green-50", kutlama: "border-l-8 border-fuchsia-500 bg-fuchsia-50", satis_duyuru: "border-l-8 border-amber-400 bg-amber-50", tebrik: "border-l-8 border-fuchsia-400 bg-fuchsia-50",
 };
 
 /** Yeni bildirimleri anlık (Realtime) ve 20 sn'de bir yoklayarak alır; ekranda büyük kutu + yüksek ses + (izin varsa) tarayıcı bildirimi gösterir. */
@@ -72,13 +72,13 @@ export default function NotificationWatcher({ meId }: { meId?: string }) {
       fresh.forEach((n) => seen.current.add(n.id));
       const last = fresh[fresh.length - 1].created_at;
       if (last > since.current) since.current = last;
-      const cheer = fresh.find((n) => n.kind === "kutlama");
+      const cheer = fresh.find((n) => n.kind === "kutlama") ?? fresh.find((n) => n.kind === "satis_duyuru");
       if (cheer) setParty(cheer);
-      const rest = fresh.filter((n) => n.kind !== "kutlama");
+      const rest = fresh.filter((n) => n !== cheer);
       if (rest.length) setToasts((t) => [...t, ...rest].slice(-5));
       const kinds = fresh.map((x) => x.kind ?? "genel");
-      playFor(kinds.includes("kutlama") ? "kutlama" : kinds.includes("gorev") ? "gorev" : kinds.includes("program") ? "program" : kinds.includes("odeme") ? "odeme" : "genel");
-      try { if ("vibrate" in navigator && kinds.some((k) => IMPORTANT.has(k) || k === "kutlama")) navigator.vibrate([300, 120, 300, 120, 500]); } catch {}
+      playFor(kinds.includes("kutlama") ? "kutlama" : kinds.includes("satis_duyuru") ? "satis_duyuru" : kinds.includes("tebrik") ? "tebrik" : kinds.includes("gorev") ? "gorev" : kinds.includes("program") ? "program" : kinds.includes("odeme") ? "odeme" : "genel");
+      try { if ("vibrate" in navigator && kinds.some((k) => IMPORTANT.has(k) || k === "kutlama" || k === "satis_duyuru")) navigator.vibrate([300, 120, 300, 120, 500]); } catch {}
       if (document.visibilityState === "hidden") blink(rest[0]?.title ?? cheer?.title ?? "Yeni bildirim");
       if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState === "hidden" && !pushOn()) {
         fresh.forEach((n) => { try { const x = new Notification(n.title, { body: n.body ?? "", requireInteraction: IMPORTANT.has(n.kind ?? "") }); x.onclick = () => { window.focus(); if (n.link) router.push(n.link); }; } catch {} });
@@ -119,7 +119,8 @@ export default function NotificationWatcher({ meId }: { meId?: string }) {
 
   return (
     <>
-      {party && <Celebration title={party.title} body={party.body} onClose={() => setParty(null)} />}
+      {party && <Celebration title={party.title} body={party.body} onClose={() => setParty(null)}
+        team={party.kind === "satis_duyuru"} onCheer={() => { const l = party.link; setParty(null); if (l) router.push(l); }} />}
       <div className="fixed bottom-4 right-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2">
         {toasts.map((n) => (
           <div key={n.id} className={`animate-[nIn_.35s_ease-out] rounded-xl border border-slate-200 p-4 shadow-2xl ring-1 ring-black/5 ${STYLE[n.kind ?? ""] ?? "bg-white"}`}>

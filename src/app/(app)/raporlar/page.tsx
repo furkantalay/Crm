@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { can, requireRole } from "@/lib/auth";
-import { getLookups, getProducts, getSellers } from "@/lib/data";
+import { getLookups, getProducts, sellersWithSales } from "@/lib/data";
 import { date, num, tl } from "@/lib/format";
 import { loadReport, type SaleRow } from "@/lib/report";
 
@@ -10,7 +10,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
   const sp = await searchParams;
   const me = await requireRole(["admin", "yonetici", "dataci", "teknik", "analist"]);
   const seeNet = can(me, "net"), seeAds = can(me, "ads");
-  const [lk, sellers, products, r] = await Promise.all([getLookups(), getSellers(true), getProducts(), loadReport(sp)]);
+  const [lk, products, r] = await Promise.all([getLookups(), getProducts(), loadReport(sp)]);
+  const sellers = await sellersWithSales(r.from, r.to, sp.satisci);
 
   const bySeller = new Map<string, SaleRow[]>();
   r.rows.forEach((s) => { const k = s.seller_name ?? "Atanmamış"; bySeller.set(k, [...(bySeller.get(k) ?? []), s]); });

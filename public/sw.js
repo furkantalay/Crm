@@ -6,8 +6,8 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { title: "CRM", body: event.data ? event.data.text() : "" }; }
   const title = d.title || "CRM";
-  const important = d.kind === "gorev" || d.kind === "program" || d.kind === "odeme" || d.kind === "kutlama";
-  const vib = d.kind === "kutlama" ? [100, 60, 100, 60, 100, 60, 600]
+  const important = d.kind === "gorev" || d.kind === "program" || d.kind === "odeme" || d.kind === "kutlama" || d.kind === "satis_duyuru";
+  const vib = d.kind === "kutlama" || d.kind === "satis_duyuru" ? [100, 60, 100, 60, 100, 60, 600]
     : d.kind === "odeme" ? [120, 80, 120, 80, 500]
     : important ? [500, 200, 500, 200, 800] : [250, 100, 250];
   const tag = d.tag || "crm-" + Date.now();

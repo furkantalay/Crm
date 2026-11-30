@@ -23,11 +23,11 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   satis_duyuru: "Ekipten biri satış yapınca / beni tebrik edince",
 };
 
-const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "alarm", gorev: "alarm", kutlama: "fanfar", satis_duyuru: "melodi" };
+const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "alarm", gorev: "alarm", kutlama: "fanfar", satis_duyuru: "fanfar" };
 const GAIN: Record<Volume, number> = { normal: 1.5, yuksek: 3, cok: 5 };
 
 const kindOf = (kind: string): NotifyKind =>
-  kind === "odeme" || kind === "program" || kind === "gorev" || kind === "kutlama" || kind === "satis_duyuru" ? kind : "genel";
+  kind === "odeme" || kind === "program" || kind === "gorev" || kind === "kutlama" || kind === "satis_duyuru" ? kind : kind === "tebrik" ? "satis_duyuru" : "genel";
 
 export function toneFor(kind: string): ToneId {
   const k = kindOf(kind);
@@ -65,10 +65,10 @@ export function unlockAudio() {
   g.gain.value = 0.0001; o.connect(g); g.connect(out); o.start(); o.stop(c.currentTime + 0.02);
 }
 
-function play(notes: Note[], repeat = 1) {
+function play(notes: Note[], repeat = 1, boost = 1) {
   const c = audio();
   if (!c || !out) return;
-  const mul = GAIN[volume()];
+  const mul = GAIN[volume()] * boost;
   const len = Math.max(...notes.map((n) => n.t + n.d)) + 0.12;
   for (let r = 0; r < repeat; r++) {
     const t0 = c.currentTime + 0.02 + r * len;
@@ -84,30 +84,30 @@ function play(notes: Note[], repeat = 1) {
   }
 }
 
-export function playTone(id: ToneId, repeat = 1) {
+export function playTone(id: ToneId, repeat = 1, boost = 1) {
   switch (id) {
     case "alarm": return play([
       { f: 988, t: 0, d: 0.14, type: "square", v: 0.1 }, { f: 1319, t: 0.15, d: 0.14, type: "square", v: 0.1 },
       { f: 988, t: 0.3, d: 0.14, type: "square", v: 0.1 }, { f: 1319, t: 0.45, d: 0.14, type: "square", v: 0.1 },
       { f: 988, t: 0.6, d: 0.14, type: "square", v: 0.1 }, { f: 1568, t: 0.75, d: 0.35, type: "square", v: 0.1 },
-    ], repeat);
-    case "zil": return play([{ f: 1318.5, t: 0, d: 0.5, v: 0.16 }, { f: 1046.5, t: 0.18, d: 0.7, v: 0.16 }], repeat);
-    case "melodi": return play([{ f: 659.3, t: 0, d: 0.25, v: 0.16 }, { f: 784, t: 0.14, d: 0.25, v: 0.16 }, { f: 1046.5, t: 0.28, d: 0.6, v: 0.16 }], repeat);
+    ], repeat, boost);
+    case "zil": return play([{ f: 1318.5, t: 0, d: 0.5, v: 0.16 }, { f: 1046.5, t: 0.18, d: 0.7, v: 0.16 }], repeat, boost);
+    case "melodi": return play([{ f: 659.3, t: 0, d: 0.25, v: 0.16 }, { f: 784, t: 0.14, d: 0.25, v: 0.16 }, { f: 1046.5, t: 0.28, d: 0.6, v: 0.16 }], repeat, boost);
     case "dikkat": return play([
       { f: 880, t: 0, d: 0.16, type: "square", v: 0.09 }, { f: 1174.7, t: 0.18, d: 0.16, type: "square", v: 0.09 },
       { f: 880, t: 0.42, d: 0.16, type: "square", v: 0.09 }, { f: 1174.7, t: 0.6, d: 0.3, type: "square", v: 0.09 },
-    ], repeat);
+    ], repeat, boost);
     case "kasa": return play([
       { f: 2093, t: 0, d: 0.08, type: "triangle", v: 0.14 }, { f: 2637, t: 0.06, d: 0.08, type: "triangle", v: 0.14 },
       { f: 3136, t: 0.2, d: 0.7, type: "sine", v: 0.16 }, { f: 4186, t: 0.2, d: 0.9, type: "sine", v: 0.08 },
-    ], repeat);
+    ], repeat, boost);
     case "fanfar": return play([
       { f: 523.3, t: 0, d: 0.18, type: "sawtooth", v: 0.07 }, { f: 659.3, t: 0.16, d: 0.18, type: "sawtooth", v: 0.07 },
       { f: 784, t: 0.32, d: 0.18, type: "sawtooth", v: 0.07 }, { f: 1046.5, t: 0.5, d: 0.5, type: "sawtooth", v: 0.08 },
       { f: 784, t: 0.9, d: 0.16, type: "sawtooth", v: 0.07 }, { f: 1046.5, t: 1.06, d: 0.9, type: "sawtooth", v: 0.09 },
       { f: 1318.5, t: 1.06, d: 0.9, type: "triangle", v: 0.08 }, { f: 1568, t: 1.06, d: 0.9, type: "sine", v: 0.06 },
-    ], repeat);
-    case "bip": return play([{ f: 880, t: 0, d: 0.18, v: 0.12 }], repeat);
+    ], repeat, boost);
+    case "bip": return play([{ f: 880, t: 0, d: 0.18, v: 0.12 }], repeat, boost);
     default: return;
   }
 }
@@ -115,5 +115,6 @@ export function playTone(id: ToneId, repeat = 1) {
 /** Önemli bildirimler (görev, program, ödeme) iki kez çalar. */
 export const playFor = (kind: string) => {
   const k = kindOf(kind);
+  if (kind === "satis_duyuru") return playTone(toneFor(k), 2, 1.8); // ekipten satış: yüksek ve iki kez
   playTone(toneFor(k), k === "gorev" || k === "program" ? 2 : 1);
 };

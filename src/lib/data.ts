@@ -50,3 +50,17 @@ export const formNum = (f: FormData, k: string) => {
   const n = Number(norm);
   return Number.isFinite(n) ? n : null;
 };
+
+/** Seçilen tarih aralığında satışı olan satışçılar (filtre listeleri için; verisi olmayanlar listelenmez). */
+export async function sellersWithSales(from: string, to: string, keep?: string | null) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("v_sale_list").select("seller_id, seller_name")
+    .eq("is_active", true).gte("order_date", from).lte("order_date", to).not("seller_id", "is", null).limit(10000);
+  const m = new Map<string, string>();
+  (data ?? []).forEach((r) => { if (r.seller_id) m.set(r.seller_id, r.seller_name ?? "-"); });
+  if (keep && !m.has(keep)) {
+    const { data: p } = await supabase.from("profiles").select("id, full_name").eq("id", keep).maybeSingle();
+    if (p) m.set(p.id, p.full_name);
+  }
+  return [...m].map(([id, full_name]) => ({ id, full_name })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"));
+}

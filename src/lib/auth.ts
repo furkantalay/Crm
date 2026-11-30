@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type Role = "admin" | "yonetici" | "dataci" | "satisci" | "teknik";
+export type Role = "admin" | "yonetici" | "dataci" | "satisci" | "teknik" | "analist";
 
 export type Me = {
   id: string;
@@ -55,6 +55,7 @@ export function can(me: Me, perm: Perm): boolean {
     return typeof v === "boolean" ? v : PERMS.find((p) => p.key === perm)!.def;
   }
   // diğer roller: eskisi gibi (datacı/teknik net ve reklamı görür, satışçı görmez)
+  if (me.role === "analist") return true;   // gizli analist her şeyi görür (değiştiremez)
   if (perm === "net" || perm === "iyzico") return me.role === "dataci" || me.role === "teknik";
   if (perm === "ads") return me.role === "dataci";
   return false;

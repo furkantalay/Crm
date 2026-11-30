@@ -18,7 +18,7 @@ const STAGES = [
 
 export default async function FunnelPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  await requireRole(["admin", "yonetici"]);
+  await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const today = todayIst();
   const from = isDay(sp.baslangic) ? sp.baslangic! : `${today.slice(0, 8)}01`;

@@ -13,7 +13,7 @@ const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : 
 
 export default async function SummaryPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  await requireRole(["admin", "yonetici"]);
+  await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const today = todayIst();
   const day = sp.gun && /^\d{4}-\d{2}-\d{2}$/.test(sp.gun) ? sp.gun : shiftDay(today, -1);

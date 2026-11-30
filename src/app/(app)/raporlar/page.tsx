@@ -8,7 +8,7 @@ type SP = Promise<Record<string, string | undefined>>;
 
 export default async function ReportsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const me = await requireRole(["admin", "yonetici", "dataci", "teknik"]);
+  const me = await requireRole(["admin", "yonetici", "dataci", "teknik", "analist"]);
   const seeNet = can(me, "net"), seeAds = can(me, "ads");
   const [lk, sellers, products, r] = await Promise.all([getLookups(), getSellers(true), getProducts(), loadReport(sp)]);
 

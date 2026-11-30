@@ -15,7 +15,7 @@ type Row = {
 };
 
 export default async function ReceiptsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const me = await requireRole(["admin", "yonetici"]);
+  const me = await requireRole(["admin", "yonetici", "analist"]);
   const sp = await searchParams;
   const admin = me.role === "admin";
   const month = sp.ay || todayIst().slice(0, 7);

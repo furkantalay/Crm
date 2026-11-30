@@ -18,7 +18,7 @@ const KAYNAK: Record<string, string> = { ayrilan: "Ayrılan satışçı", excel:
 const PAGE = 100;
 
 export default async function PoolPage({ searchParams }: { searchParams: SP }) {
-  await requireRole(["admin", "yonetici", "dataci"]);
+  await requireRole(["admin", "yonetici", "dataci", "analist"]);
   const sp = await searchParams;
   const page = Math.max(Number(sp.s) || 1, 1);
   const supabase = await createClient();

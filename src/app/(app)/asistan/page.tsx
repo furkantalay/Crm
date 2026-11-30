@@ -7,7 +7,7 @@ import { assistantAdd, setTaskStatus } from "./actions";
 const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, created_at, created_by, assignee, person:profiles!assignee(full_name)";
 
 export default async function AssistantPage() {
-  const me = await requireRole(["admin", "yonetici"]);
+  const me = await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   const [{ data: open }, { data: done }] = await Promise.all([

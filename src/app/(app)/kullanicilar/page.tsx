@@ -20,7 +20,7 @@ export default async function UsersPage() {
     supabase.from("companies").select("default_logout_minutes").single(),
   ]);
   const users = (data ?? []) as unknown as P[];
-  const roles = Object.entries(roleLabel).filter(([k]) => me.role === "admin" || k !== "admin");
+  const roles = Object.entries(roleLabel).filter(([k]) => me.role === "admin" || (k !== "admin" && k !== "analist"));
 
   return (
     <div className="space-y-4">

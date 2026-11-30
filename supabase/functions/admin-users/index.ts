@@ -11,7 +11,7 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const ROLES = ["admin", "yonetici", "dataci", "satisci", "teknik"];
+const ROLES = ["admin", "yonetici", "dataci", "satisci", "teknik", "analist"];
 
 async function sha256(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
     if (!full_name || !uname) return json({ error: "Ad ve kullanıcı adı gerekli." }, 400);
     if (!ROLES.includes(role)) return json({ error: "Geçersiz rol." }, 400);
     if (role === "admin" && me.role !== "admin") return json({ error: "Admin kullanıcıyı yalnız admin oluşturabilir." }, 403);
+    if (role === "analist" && me.role !== "admin") return json({ error: "Bu rolü yalnız admin verebilir." }, 403);
 
     const dup = await fetch(`${URL_}/rest/v1/profiles?company_id=eq.${me.company_id}&username=ilike.${encodeURIComponent(uname.replace(/[%_*]/g, ""))}&select=id`, { headers: h });
     if ((await dup.json()).length) return json({ error: "Bu kullanıcı adı zaten var." }, 409);

@@ -58,6 +58,7 @@ export async function updateUser(_: S, f: FormData): Promise<S> {
   if (ge) return { error: ge };
   const role = formStr(f, "role");
   if (role === "admin" && me.role !== "admin") return { error: "Admin rolünü yalnız admin verebilir." };
+  if (role === "analist" && me.role !== "admin") return { error: "Bu rolü yalnız admin verebilir." };
   if (id === me.id && role && role !== me.role) return { error: "Kendi rolünüzü değiştiremezsiniz." };
   const { error } = await supabase.from("profiles").update({
     full_name: formStr(f, "full_name") ?? undefined,

@@ -32,7 +32,7 @@ function RuleRow({ r, canEdit }: { r: Rule; canEdit: boolean }) {
 
 export default async function CommissionsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const me = await requireRole(["admin", "yonetici"]); await requirePerm("prim");
+  const me = await requireRole(["admin", "yonetici", "analist"]); await requirePerm("prim");
   const isAdmin = me.role === "admin";
   const supabase = await createClient();
   const month = sp.ay || todayIst().slice(0, 7);

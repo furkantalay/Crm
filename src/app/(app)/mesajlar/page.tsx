@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getMe } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { roleLabel } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
@@ -21,6 +22,7 @@ const ago = (v: string | null) => {
 export default async function ChatPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const me = await getMe();
+  if (me.role === "analist") redirect("/");
   const manager = me.role === "admin" || me.role === "yonetici";
   const supabase = await createClient();
   const [{ data: roomsRaw }, { data: people }] = await Promise.all([

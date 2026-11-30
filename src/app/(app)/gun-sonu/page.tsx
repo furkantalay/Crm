@@ -9,7 +9,7 @@ type R = Record<string, unknown> & { giren_turler: Record<string, number>; satis
 const n = (v: unknown) => Number(v ?? 0);
 
 export default async function EndOfDayPage({ searchParams }: { searchParams: Promise<{ gun?: string }> }) {
-  const me = await requireRole(["admin"]);
+  const me = await requireRole(["admin", "analist"]);
   const { gun } = await searchParams;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(gun ?? "") ? gun! : todayIst();
   const supabase = await createClient();

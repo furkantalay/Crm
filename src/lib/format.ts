@@ -31,4 +31,5 @@ export const roleLabel: Record<string, string> = {
   dataci: "Datacı",
   satisci: "Satışçı",
   teknik: "Teknik",
+  analist: "Analist (gizli, salt okunur)",
 };

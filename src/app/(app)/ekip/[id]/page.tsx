@@ -32,7 +32,7 @@ function cellCls(b: Bucket) {
 export default async function TeamMemberPage({ params, searchParams }: { params: Params; searchParams: SP }) {
   const { id } = await params;
   const sp = await searchParams;
-  await requireRole(["admin", "yonetici"]);
+  await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const today = todayIst();
   const day = sp.gun && /^\d{4}-\d{2}-\d{2}$/.test(sp.gun) ? sp.gun : today;

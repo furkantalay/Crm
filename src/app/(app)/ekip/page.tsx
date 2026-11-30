@@ -10,7 +10,7 @@ type SP = Promise<Record<string, string | undefined>>;
 
 export default async function TeamPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  await requireRole(["admin", "yonetici"]);
+  await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const today = todayIst();
   const day = sp.gun && /^\d{4}-\d{2}-\d{2}$/.test(sp.gun) ? sp.gun : today;

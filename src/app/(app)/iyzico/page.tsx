@@ -16,7 +16,7 @@ const dayDiff = (a: string, b: string) => Math.abs((new Date(a.slice(0, 10)).get
 
 export default async function IyzicoPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const me = await requireRole(["admin", "yonetici", "dataci"]); await requirePerm("iyzico");
+  const me = await requireRole(["admin", "yonetici", "dataci", "analist"]); await requirePerm("iyzico");
   const seeNet = can(me, "net");
   const supabase = await createClient();
   const from = sp.bas || monthStartIst();

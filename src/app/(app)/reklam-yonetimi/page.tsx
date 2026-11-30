@@ -60,7 +60,7 @@ function AdTable({ rows, canDeactivate, receipts, urls, accounts }: { rows: Ad[]
 
 export default async function AdsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const me = await requireRole(["admin", "yonetici", "dataci"]); await requirePerm("ads");
+  const me = await requireRole(["admin", "yonetici", "dataci", "analist"]); await requirePerm("ads");
   const supabase = await createClient();
   let q = supabase.from("ad_clients").select("*").eq("is_active", true).order("started_at", { ascending: false, nullsFirst: false });
   if (sp.durum) q = q.eq("status", sp.durum);

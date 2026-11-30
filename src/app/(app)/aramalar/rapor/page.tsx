@@ -15,7 +15,7 @@ const pct = (a: number, b: number) => (b ? `%${Math.round((a / b) * 100)}` : "â€
 
 export default async function CallReportPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  await requireRole(["admin", "yonetici"]);
+  await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const today = todayIst();
   const to = isDay(sp.bitis) ? sp.bitis! : today;

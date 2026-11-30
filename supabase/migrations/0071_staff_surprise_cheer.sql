@@ -1,0 +1,2 @@
+-- Merve/Selen/Furkan Satış Duvarı'ndan tebrik edince satışçıya "🌟 Sürpriz!" kutlama ekranı (kind 'kutlama').
+-- sale_cheer() canlıda güncellendi (pg_get_functiondef ile replace): yetkili rolde kind = 'kutlama', başlık 'Sürpriz! X seni tebrik etti'.

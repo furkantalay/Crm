@@ -9,6 +9,7 @@ export default async function SatislarPage({ searchParams }: { searchParams: SP 
   const sp = await searchParams;
   const me = await getMe();
   const seeNet = me.role === "satisci" || can(me, "net");
+  const canEdit = me.role === "admin" || me.role === "yonetici";
   const supabase = await createClient();
   const from = sp.bas || monthStartIst();
   const to = sp.bit || todayIst();
@@ -47,7 +48,8 @@ export default async function SatislarPage({ searchParams }: { searchParams: SP 
         <div><label className="label">Data tipi</label>
           <select name="tip" defaultValue={sp.tip ?? ""} className="input"><option value="">Tümü</option>
             {(lookups ?? []).filter((l) => l.category === "data_type").map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></div>
-        <div className="flex items-end gap-2"><button className="btn flex-1">Göster</button><Link href="/satislar" className="btn-light">Temizle</Link></div>
+        <div className="flex items-end gap-2"><button className="btn flex-1">Göster</button><Link href="/satislar" className="btn-light">Temizle</Link>
+          {canEdit && <Link href={`/satislar?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v)), pasif: sp.pasif === "1" ? "" : "1" } as Record<string, string>).toString()}`} className="btn-light whitespace-nowrap">{sp.pasif === "1" ? "Aktifler" : "İptaller"}</Link>}</div>
       </form>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -63,7 +65,7 @@ export default async function SatislarPage({ searchParams }: { searchParams: SP 
           <thead className="bg-slate-50"><tr>
             <th className="th">Tarih</th><th className="th">Müşteri</th>{isStaff(me.role) && <th className="th">Satışçı</th>}
             <th className="th">Tutar</th>{seeNet && <th className="th">Bize Gelen</th>}<th className="th">Kaynak</th>
-            <th className="th">Ödeme</th><th className="th">Eğitim</th><th className="th">Data Tipi</th>
+            <th className="th">Ödeme</th><th className="th">Eğitim</th><th className="th">Data Tipi</th>{canEdit && <th className="th"></th>}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {list.map((s) => (
@@ -80,6 +82,7 @@ export default async function SatislarPage({ searchParams }: { searchParams: SP 
                 <td className="td whitespace-nowrap">{s.payment_method ?? "-"}{s.installments ? ` / ${s.installments}` : ""}</td>
                 <td className="td max-w-60 text-xs">{s.products ?? "-"}</td>
                 <td className="td"><span className="pill">{s.data_type ?? "-"}</span></td>
+                {canEdit && <td className="td"><Link href={`/satislar/${s.id}`} className="text-sm text-blue-700 hover:underline">Düzenle</Link></td>}
               </tr>
             ))}
             {!list.length && <tr><td className="td py-8 text-center text-slate-500" colSpan={9}>Bu aralıkta satış yok.</td></tr>}

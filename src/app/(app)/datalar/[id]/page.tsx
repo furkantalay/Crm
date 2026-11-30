@@ -197,7 +197,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <ul className="divide-y divide-slate-100 text-sm">
                 {sales.map((s) => (
                   <li key={s.id} className="py-2">
-                    <div className="flex justify-between font-medium"><span>{date(s.order_date)} · {s.seller_name}</span><span>{tl(s.amount)}</span></div>
+                    <div className="flex justify-between font-medium"><span>{date(s.order_date)} · {s.seller_name}</span>
+                      <span>{tl(s.amount)}{(me.role === "admin" || me.role === "yonetici") && <Link href={`/satislar/${s.id}`} className="ml-2 text-xs font-normal text-blue-700 hover:underline">Düzenle</Link>}</span></div>
                     <div className="text-xs text-slate-500">{s.products ?? "-"} · {s.sale_source ?? "-"} · {s.payment_method ?? "-"}{s.installments ? ` / ${s.installments} taksit` : ""}</div>
                     {receipts.some((r) => r.sale_id === s.id)
                       ? <div className="mt-1 text-xs text-green-700">🧾 Dekont var</div>

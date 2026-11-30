@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getMe } from "@/lib/auth";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { roleLabel } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
@@ -22,12 +21,14 @@ const ago = (v: string | null) => {
 export default async function ChatPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const me = await getMe();
-  if (me.role === "analist") redirect("/");
   const manager = me.role === "admin" || me.role === "yonetici";
   const supabase = await createClient();
   const [{ data: roomsRaw }, { data: people }] = await Promise.all([
     supabase.rpc("chat_my_rooms"),
-    supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id).order("full_name"),
+    // Analist yalnızca admin ile yazışır
+    (me.role === "analist"
+      ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).eq("role", "admin").neq("id", me.id)
+      : supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id)).order("full_name"),
   ]);
   const rooms = (roomsRaw ?? []) as Room[];
   let roomId = Number(sp.oda) || 0;

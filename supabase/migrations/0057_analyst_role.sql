@@ -70,3 +70,16 @@ do $$ declare f text; begin
     'if v_company is null then return; end if;
   if current_user_role() = ''analist'' then return; end if;');
 end $$;
+
+-- Mesajlar: analist yalnız admin ile birebir yazışır; admin dışındakiler analiste yazamaz; gruplara eklenemez
+do $$ begin
+  execute replace(pg_get_functiondef('chat_dm(uuid)'::regprocedure), 'v_key := least(',
+    'if (current_user_role() = ''analist'' and not exists (select 1 from profiles where id = p_other and role = ''admin''))
+     or (current_user_role() <> ''admin'' and exists (select 1 from profiles where id = p_other and role = ''analist'')) then
+    raise exception ''Kullanıcı bulunamadı'';
+  end if;
+  v_key := least(');
+  execute replace(pg_get_functiondef('chat_group(text,uuid[],text)'::regprocedure),
+    'where p.company_id = v_company and p.is_active and (p.id = any (p_members)',
+    'where p.company_id = v_company and p.is_active and p.role <> ''analist'' and (p.id = any (p_members)');
+end $$;

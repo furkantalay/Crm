@@ -52,7 +52,7 @@ export default async function SalesWallPage({ searchParams }: { searchParams: Pr
                   {r.messages.map((m, i) => <li key={i}><b>{first(m.who)}:</b> {m.text}</li>)}
                 </ul>
               )}
-              <CheerBar saleId={r.sale_id} counts={r.cheers ?? {}} mine={r.my_emojis ?? []} own={own} />
+              {me.role !== "analist" && <CheerBar saleId={r.sale_id} counts={r.cheers ?? {}} mine={r.my_emojis ?? []} own={own} />}
             </div>
           );
         })}

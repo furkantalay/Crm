@@ -83,3 +83,15 @@ do $$ begin
     'where p.company_id = v_company and p.is_active and (p.id = any (p_members)',
     'where p.company_id = v_company and p.is_active and p.role <> ''analist'' and (p.id = any (p_members)');
 end $$;
+
+-- Analistle yazışma yalnız iki kişilik: admin denetim görünümü bu odaları açamaz, analist hiçbir gruba eklenemez
+do $$ begin
+  execute replace(pg_get_functiondef('chat_set_member(bigint,uuid,boolean)'::regprocedure), 'if p_on then insert',
+    'if p_on and exists (select 1 from profiles where id = p_user and role = ''analist'') then raise exception ''Kullanıcı bulunamadı''; end if;
+  if p_on then insert');
+  execute replace(pg_get_functiondef('chat_can_read(bigint)'::regprocedure),
+    'and r.kind = ''dm'' and current_user_role() = ''admin'')',
+    'and r.kind = ''dm'' and current_user_role() = ''admin''
+                   and not exists (select 1 from chat_members am join profiles ap on ap.id = am.user_id
+                                   where am.room_id = r.id and ap.role = ''analist''))');
+end $$;

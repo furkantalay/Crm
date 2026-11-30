@@ -1,4 +1,4 @@
-/* CRM servis çalışanı: telefon/masaüstü bildirimleri (Web Push). */
+/* CRM servis çalışanı: telefon/masaüstü bildirimleri (Web Push). v3: önemli bildirimler kapanmaz, güçlü titreşim. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -6,14 +6,20 @@ self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { title: "CRM", body: event.data ? event.data.text() : "" }; }
   const title = d.title || "CRM";
+  const important = d.kind === "gorev" || d.kind === "program" || d.kind === "odeme" || d.kind === "kutlama";
+  const vib = d.kind === "kutlama" ? [100, 60, 100, 60, 100, 60, 600]
+    : d.kind === "odeme" ? [120, 80, 120, 80, 500]
+    : important ? [500, 200, 500, 200, 800] : [250, 100, 250];
+  const tag = d.tag || "crm-" + Date.now();
   event.waitUntil(self.registration.showNotification(title, {
     body: d.body || "",
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    tag: d.tag || undefined,
-    renotify: !!d.tag,
-    requireInteraction: !!d.sticky,
-    vibrate: d.kind === "odeme" ? [80, 60, 80, 60, 300] : d.kind === "program" || d.kind === "gorev" ? [400, 150, 400] : [200],
+    tag,
+    renotify: true,
+    requireInteraction: important || !!d.sticky,
+    silent: false,
+    vibrate: vib,
     data: { url: d.url || "/" },
   }));
 });

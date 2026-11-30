@@ -4,6 +4,7 @@ export type Task = {
   id: number; title: string; details: string | null; due_at: string | null; status: string; done_at: string | null;
   done_note: string | null; remind_count: number; created_at: string; created_by: string; assignee: string | null;
   nag_minutes?: number | null; updates?: { at: string; note: string }[] | null; confirmed_at?: string | null;
+  verify_status?: string | null; verify?: { ozet?: string } | null;
   creator?: { full_name: string } | null; person?: { full_name: string } | null;
 };
 type Act = (s: { ok?: string; error?: string } | null, f: FormData) => Promise<{ ok?: string; error?: string } | null>;
@@ -39,7 +40,7 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
                   {t.remind_count > 0 && t.status === "acik" && <span>🔔 {t.remind_count} kez soruldu</span>}
                   {t.status === "yapildi" && t.done_at && <span className="text-green-700">☑️ tiklendi {fmt(t.done_at)}</span>}
                   {awaiting && <span className="font-semibold text-amber-700">⏳ teyit bekliyor</span>}
-                  {t.status === "yapildi" && delegated && t.confirmed_at && <span className="font-semibold text-green-700">✔️ teyit edildi</span>}
+                  {t.status === "yapildi" && delegated && t.confirmed_at && <span className="font-semibold text-green-700">✔️ {t.verify_status === "dogrulandi" ? "sistem teyit etti" : "teyit edildi"}</span>}
                   {t.status === "iptal" && <span>İptal</span>}
                 </div>
               </div>
@@ -75,6 +76,11 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
               )}
             </div>
 
+            {t.status === "yapildi" && t.verify_status && t.verify?.ozet && (
+              <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${t.verify_status === "dogrulandi" ? "bg-green-50 text-green-900" : t.verify_status === "bulunamadi" ? "bg-red-50 text-red-900" : "bg-slate-50 text-slate-700"}`}>
+                <span className="font-semibold">{t.verify_status === "dogrulandi" ? "🤖 Sistem doğruladı:" : t.verify_status === "bulunamadi" ? "⚠️ Sistemde kayıt yok:" : t.verify_status === "kismen" ? "🤖 Sistem kontrolü:" : "🤖 Sistem:"}</span> {t.verify.ozet}
+              </div>
+            )}
             {t.status === "yapildi" && t.done_note && (
               <div className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">
                 <span className="font-semibold">Açıklama:</span> {t.done_note}

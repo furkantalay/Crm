@@ -68,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       <IdleLogout minutes={logoutMinutes} />
-      <NotificationWatcher />
+      <NotificationWatcher meId={me.id} />
       <PushSetup userId={me.id} companyId={me.company_id} />
       <header className="bg-slate-900 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-4 py-3">

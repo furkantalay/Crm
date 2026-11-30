@@ -30,13 +30,13 @@ begin
   end if;
   if v_cust is not null then select full_name into v_cname from customers where id = v_cust; end if;
 
-  if v_text ~* '\m(ara|aras[ıi]n|aray|arama|aranac|aran|telefon|ula[sş])' then v_expect := v_expect || 'arama'; end if;
-  if v_text ~* '\m(sat[ıi][sş]|sat\M|satt|kapat)' then v_expect := v_expect || 'satis'; end if;
-  if v_text ~* 'dekont' then v_expect := v_expect || 'dekont'; end if;
-  if v_text ~* 'fatura' then v_expect := v_expect || 'fatura'; end if;
-  if v_text ~* '(memnuniyet|yorum)' then v_expect := v_expect || 'memnuniyet'; end if;
-  if v_text ~* '(toplant|randevu|g[oö]r[uü][sş]me ayarla)' then v_expect := v_expect || 'toplanti'; end if;
-  if v_text ~* '(\mnot\M|not gir|not d[uü][sş]|mesaj|whatsapp|bilgi ver|d[oö]n[uü][sş] yap)' then v_expect := v_expect || 'not'; end if;
+  if v_text ~* '\m(ara|aras[ıi]n|aray|arama|aranac|aran|telefon|ula[sş])' then v_expect := v_expect || text 'arama'; end if;
+  if v_text ~* '\m(sat[ıi][sş]|sat\M|satt|kapat)' then v_expect := v_expect || text 'satis'; end if;
+  if v_text ~* '(dekont|[oö]deme)' then v_expect := v_expect || text 'dekont'; end if;
+  if v_text ~* 'fatura' then v_expect := v_expect || text 'fatura'; end if;
+  if v_text ~* '(memnuniyet|yorum)' then v_expect := v_expect || text 'memnuniyet'; end if;
+  if v_text ~* '(toplant|randevu|g[oö]r[uü][sş]me ayarla)' then v_expect := v_expect || text 'toplanti'; end if;
+  if v_text ~* '(\mnot\M|not gir|not d[uü][sş]|mesaj|whatsapp|bilgi ver|d[oö]n[uü][sş] yap)' then v_expect := v_expect || text 'not'; end if;
   if v_cust is not null and cardinality(v_expect) = 0 then v_expect := array['herhangi']; end if;
 
   foreach k in array v_expect loop

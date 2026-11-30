@@ -22,6 +22,12 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   const [err, setErr] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const supabase = useRef(createClient()).current;
+  // Diğer üyelerin en son okuduğu an (okundu bilgisi)
+  const [reads, setReads] = useState<Record<string, string>>({});
+  const loadReads = async () => {
+    const { data } = await supabase.from("chat_members").select("user_id, last_read_at").eq("room_id", roomId).neq("user_id", meId);
+    setReads(Object.fromEntries((data ?? []).map((r) => [r.user_id as string, r.last_read_at as string])));
+  };
 
   const add = (m: Msg) => setMsgs((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
   const markRead = () => { supabase.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("room_id", roomId).eq("user_id", meId).then(() => undefined); };
@@ -31,14 +37,18 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
 
   useEffect(() => {
     markRead();
+    loadReads();
     let live = false;
     const ch = supabase.channel(`room-${roomId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `room_id=eq.${roomId}` },
         (p) => { add(p.new as Msg); if (document.visibilityState === "visible") markRead(); })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_members", filter: `room_id=eq.${roomId}` },
+        (p) => { const r = p.new as { user_id: string; last_read_at: string }; if (r.user_id !== meId) setReads((x) => ({ ...x, [r.user_id]: r.last_read_at })); })
       .subscribe((status) => { live = status === "SUBSCRIBED"; });
     // Anlık bağlantı kurulamazsa 8 sn'de bir yokla
     const poll = setInterval(async () => {
       if (live) return;
+      loadReads();
       const last = msgs[msgs.length - 1]?.created_at ?? "1970-01-01";
       const { data } = await supabase.from("chat_messages").select("id, user_id, body, customer_id, created_at")
         .eq("room_id", roomId).gt("created_at", last).order("created_at");
@@ -77,7 +87,19 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
                     📎 {customers[m.customer_id] ?? `Data #${m.customer_id}`} →
                   </Link>
                 )}
-                <div className={`mt-0.5 text-right text-[10px] ${mine ? "text-blue-100" : "text-slate-400"}`}>{time(m.created_at)}</div>
+                <div className={`mt-0.5 text-right text-[10px] ${mine ? "text-blue-100" : "text-slate-400"}`}>
+                  {time(m.created_at)}
+                  {mine && (() => {
+                    const others = Object.keys(reads);
+                    const readers = others.filter((u) => new Date(reads[u]).getTime() >= new Date(m.created_at).getTime());
+                    if (!others.length) return null;
+                    if (kind === "dm") return readers.length
+                      ? <span className="ml-1 font-semibold text-emerald-200" title={`Okundu ${time(reads[readers[0]])}`}>✓✓ Okundu</span>
+                      : <span className="ml-1" title="Gönderildi, henüz okunmadı">✓</span>;
+                    return <span className="ml-1" title={readers.length ? "Okuyanlar: " + readers.map((u) => names[u] ?? "?").join(", ") : "Henüz kimse okumadı"}>
+                      {readers.length === others.length ? <b className="text-emerald-200">✓✓ Herkes okudu</b> : `✓✓ ${readers.length}/${others.length} okudu`}</span>;
+                  })()}
+                </div>
               </div>
             </div>
           );

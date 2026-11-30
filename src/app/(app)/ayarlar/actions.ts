@@ -104,3 +104,18 @@ export async function saveReceiptAccounts(_: S, f: FormData): Promise<S> {
   revalidatePath("/", "layout");
   return { ok: "Kaydedildi. Dekont yüklerken bu hesaplar seçilecek." };
 }
+
+export async function saveMinPrices(_: S, f: FormData): Promise<S> {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const ids = f.getAll("pid").map(String);
+  const mins = f.getAll("min").map((v) => String(v).replace(/\./g, "").replace(",", ".").trim());
+  for (let i = 0; i < ids.length; i++) {
+    const n = mins[i] ? Number(mins[i]) : null;
+    if (n != null && (!Number.isFinite(n) || n < 0)) return { error: `Geçersiz tutar: ${mins[i]}` };
+    const { error } = await supabase.from("products").update({ min_price: n }).eq("id", ids[i]);
+    if (error) return { error: "Kaydedilemedi: " + error.message };
+  }
+  revalidatePath("/ayarlar");
+  return { ok: "Alt tutarlar kaydedildi." };
+}

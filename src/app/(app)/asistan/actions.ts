@@ -50,3 +50,13 @@ export async function reportTask(_: ActionState, form: FormData): Promise<Action
   revalidatePath("/gorevler"); revalidatePath("/asistan");
   return { ok: "Durum iletildi." };
 }
+
+export async function confirmTask(_: ActionState, form: FormData): Promise<ActionState> {
+  await getMe();
+  const supabase = await createClient();
+  const ok = form.get("ok") === "1";
+  const { error } = await supabase.rpc("task_confirm", { p_id: Number(form.get("id")), p_ok: ok, p_note: formStr(form, "note") });
+  if (error) return { error: error.message };
+  revalidatePath("/asistan"); revalidatePath("/gorevler"); revalidatePath("/", "layout");
+  return { ok: ok ? "Teyit edildi." : "Görev geri açıldı, kişiye bildirildi." };
+}

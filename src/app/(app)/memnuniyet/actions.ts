@@ -14,7 +14,7 @@ export async function updateSatisfaction(_: S, f: FormData): Promise<S> {
   const pitchedT = on("pitched_trainings"), pitchedA = on("pitched_ads");
   const asked = on("review_asked"), sent = on("review_link_sent"), done = on("review_done");
   if (status === "memnun" && !asked) return { error: "Memnun müşteriden Google yorumu isteyin ve \"Google yorumu istedim\" kutusunu işaretleyin." };
-  if (["arandi", "memnun", "sikayet_var"].includes(status) && !formStr(f, "note")) return { error: "Görüşmede ne konuştuğunuzu kısaca yazın." };
+  if (["arandi", "memnun", "sikayet_var", "baslamadi"].includes(status) && !formStr(f, "note")) return { error: "Görüşmede ne konuştuğunuzu kısaca yazın." };
   const { error } = await supabase.from("satisfaction_calls").update({
     status, note: formStr(f, "note"),
     pitched_trainings: pitchedT, pitched_ads: pitchedA,

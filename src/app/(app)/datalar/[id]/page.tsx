@@ -12,7 +12,7 @@ import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
 import SalesCoach, { type CoachRow } from "@/components/SalesCoach";
 import PaymentProviderFields from "@/components/PaymentProviderFields";
-import { addInteraction, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
+import { addInteraction, addInvoice, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
 import { addMeeting } from "../../toplantilar/actions";
@@ -43,6 +43,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   ]);
   const { data: rcp } = await supabase.from("payment_receipts").select(RECEIPT_COLS).eq("customer_id", id).order("created_at", { ascending: false });
   const receipts = (rcp ?? []) as unknown as Receipt[];
+  const [{ data: linkReqs }, { data: invoices }] = await Promise.all([
+    supabase.from("payment_link_requests").select("id, amount, floor, status, decision_note, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(10),
+    supabase.from("invoice_requests").select("id, kind, title, tax_no, tax_office, address, email, status, invoice_no, created_at, issued_at, creator:profiles!created_by(full_name)").eq("customer_id", id).order("created_at", { ascending: false }),
+  ]);
   const rUrls = await receiptUrls(supabase, receipts.map((r) => r.path));
   const accounts = receiptAccounts(me);
   const L = (cat: string) => (lookups ?? []).filter((l) => l.category === cat);
@@ -277,6 +281,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                 <PaymentProviderFields />
                 <div><label className="label">Açıklama (isteğe bağlı)</label><input name="description" className="input" placeholder="Boşsa seçilen eğitim" /></div>
               </div>
+              {me.role === "satisci" && (
+                <div><label className="label">Alt tutarın altındaysa gerekçe (yöneticiye gider)</label>
+                  <input name="reason" className="input" placeholder="Örn. 2. eğitimi alıyor, taksit istemiyor" /></div>
+              )}
               <div><label className="label">Eğitim / paket</label>
                 <div className="grid grid-cols-1 gap-1 rounded-lg border border-slate-200 p-2 text-sm md:grid-cols-2">
                   {(products ?? []).map((p) => (
@@ -284,6 +292,19 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   ))}
                 </div></div>
             </ActionForm>
+            {!!linkReqs?.length && (
+              <ul className="mt-3 space-y-1 text-sm">
+                {linkReqs.map((q) => (
+                  <li key={q.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5">
+                    <b>{tl(q.amount)}</b><span className="text-xs text-slate-500">alt tutar {tl(q.floor)}</span>
+                    {q.status === "bekliyor" && <span className="pill bg-amber-100 text-amber-800">yönetici onayı bekleniyor</span>}
+                    {q.status === "onaylandi" && <span className="pill bg-green-100 text-green-800">onaylandı, bağlantı aşağıda</span>}
+                    {q.status === "reddedildi" && <span className="pill bg-red-100 text-red-800">onaylanmadı{q.decision_note ? `: ${q.decision_note}` : ""}</span>}
+                    <span className="text-xs text-slate-500">{dateTime(q.created_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {!!links?.length && (
               <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-100 text-sm">
                 {links.map((l) => (
@@ -311,6 +332,46 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               </ul>
             )}
           </div>
+
+          <details className="card border-l-4 border-indigo-400" open={!(invoices ?? []).length && !!(sales ?? []).length}>
+            <summary className="cursor-pointer text-lg font-semibold">
+              🧾 Fatura bilgisi {(invoices ?? []).length ? <span className="text-sm font-normal text-slate-500">({(invoices ?? []).length} kayıt)</span> : <span className="text-sm font-normal text-amber-700">· girilmedi</span>}
+            </summary>
+            {!!(invoices ?? []).length && (
+              <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100 text-sm">
+                {((invoices ?? []) as unknown as { id: number; kind: string; title: string; tax_no: string | null; tax_office: string | null; address: string | null; email: string | null; status: string; invoice_no: string | null; created_at: string; creator: { full_name: string } | null }[]).map((v) => (
+                  <li key={v.id} className="px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <b>{v.title}</b><span className="pill">{v.kind === "kurumsal" ? "Kurumsal" : "Bireysel"}</span>
+                      {v.status === "bekliyor" && <span className="pill bg-amber-100 text-amber-800">fatura bekleniyor</span>}
+                      {v.status === "kesildi" && <span className="pill bg-green-100 text-green-800">kesildi{v.invoice_no ? ` · ${v.invoice_no}` : ""}</span>}
+                      {v.status === "iptal" && <span className="pill">iptal</span>}
+                      <span className="text-xs text-slate-500">{v.creator?.full_name} · {dateTime(v.created_at)}</span>
+                    </div>
+                    <div className="text-xs text-slate-600">{[v.tax_no && (v.kind === "kurumsal" ? `VKN ${v.tax_no}` : `TC ${v.tax_no}`), v.tax_office, v.address, v.email].filter(Boolean).join(" · ")}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ActionForm action={addInvoice} submitLabel="Fatura bilgisini kaydet ve Selen'e gönder" className="mt-3 space-y-3">
+              <input type="hidden" name="customer_id" value={c.id} />
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Fatura türü</label>
+                  <select name="kind" className="input" defaultValue="bireysel"><option value="bireysel">Bireysel</option><option value="kurumsal">Kurumsal (şirket)</option></select></div>
+                <div><label className="label">Hangi satış</label>
+                  <select name="sale_id" className="input" defaultValue={(sales ?? [])[0]?.id ?? ""}>
+                    <option value="">Seçiniz</option>
+                    {(sales ?? []).map((s) => <option key={s.id} value={s.id}>{s.order_date} · {tl(s.amount)}</option>)}
+                  </select></div>
+                <div className="col-span-2"><label className="label">Ad soyad / şirket unvanı</label><input name="title" defaultValue={c.full_name ?? ""} className="input" required /></div>
+                <div><label className="label">TC kimlik no / vergi no</label><input name="tax_no" inputMode="numeric" maxLength={11} className="input" /></div>
+                <div><label className="label">Vergi dairesi (kurumsal)</label><input name="tax_office" className="input" /></div>
+                <div className="col-span-2"><label className="label">Fatura adresi</label><textarea name="address" rows={2} className="input" required /></div>
+                <div><label className="label">Fatura e-postası</label><input name="email" type="email" defaultValue={raw?.email ?? ""} className="input" /></div>
+                <div><label className="label">Not (isteğe bağlı)</label><input name="note" className="input" /></div>
+              </div>
+            </ActionForm>
+          </details>
 
           <div className="card">
             <h2 className="mb-3 text-lg font-semibold">Satış Ekle</h2>
@@ -347,7 +408,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                 </div></div>
               <textarea name="note" rows={2} className="input" placeholder="Satış notu" />
               <AccountSelect accounts={accounts} required={false} />
-              <div><label className="label">Dekont (Havale/EFT ise ekleyin)</label>
+              <div><label className="label">Dekont (Havale/EFT satışında zorunlu)</label>
                 <input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="block w-full text-sm" /></div>
             </ActionForm>
           </div>

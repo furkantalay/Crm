@@ -3,15 +3,15 @@ import ActionForm from "@/components/ActionForm";
 export type Task = {
   id: number; title: string; details: string | null; due_at: string | null; status: string; done_at: string | null;
   done_note: string | null; remind_count: number; created_at: string; created_by: string; assignee: string | null;
-  nag_minutes?: number | null; updates?: { at: string; note: string }[] | null;
+  nag_minutes?: number | null; updates?: { at: string; note: string }[] | null; confirmed_at?: string | null;
   creator?: { full_name: string } | null; person?: { full_name: string } | null;
 };
 type Act = (s: { ok?: string; error?: string } | null, f: FormData) => Promise<{ ok?: string; error?: string } | null>;
 
 const fmt = (d: string) => new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default function TaskList({ tasks, action, report, asAssignee, meId, showPerson, showCreator, empty }: {
-  tasks: Task[]; action: Act; report?: Act; asAssignee?: boolean; meId?: string;
+export default function TaskList({ tasks, action, report, confirm, asAssignee, meId, showPerson, showCreator, empty }: {
+  tasks: Task[]; action: Act; report?: Act; confirm?: Act; asAssignee?: boolean; meId?: string;
   showPerson?: boolean; showCreator?: boolean; empty?: string;
 }) {
   if (!tasks.length) return <p className="p-4 text-sm text-slate-500">{empty ?? "Kayıt yok."}</p>;
@@ -23,8 +23,10 @@ export default function TaskList({ tasks, action, report, asAssignee, meId, show
         // Başkasının verdiği iş: alan kişi açıklama yazmadan kapatamaz, iptal edemez.
         const fromOther = !!asAssignee && !!meId && t.created_by !== meId;
         const updates = (t.updates ?? []).slice(-3).reverse();
+        const delegated = !!t.assignee && t.assignee !== t.created_by;
+        const awaiting = t.status === "yapildi" && delegated && !t.confirmed_at;
         return (
-          <li key={t.id} className={`px-4 py-3 ${t.status !== "acik" ? "opacity-70" : ""}`}>
+          <li key={t.id} className={`px-4 py-3 ${t.status !== "acik" && !awaiting ? "opacity-70" : ""} ${awaiting ? "bg-amber-50" : ""}`}>
             <div className="flex flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div className={`font-medium ${t.status === "yapildi" ? "line-through" : ""}`}>{t.title}</div>
@@ -35,7 +37,9 @@ export default function TaskList({ tasks, action, report, asAssignee, meId, show
                   {t.due_at && <span className={late ? "font-semibold text-red-600" : ""}>⏰ {fmt(t.due_at)}{late ? " · gecikti" : ""}</span>}
                   {t.nag_minutes && t.status === "acik" && <span className="font-medium text-amber-700">⏱️ {t.nag_minutes} dk&apos;da bir takipte</span>}
                   {t.remind_count > 0 && t.status === "acik" && <span>🔔 {t.remind_count} kez soruldu</span>}
-                  {t.status === "yapildi" && t.done_at && <span className="text-green-700">✅ {fmt(t.done_at)}</span>}
+                  {t.status === "yapildi" && t.done_at && <span className="text-green-700">☑️ tiklendi {fmt(t.done_at)}</span>}
+                  {awaiting && <span className="font-semibold text-amber-700">⏳ teyit bekliyor</span>}
+                  {t.status === "yapildi" && delegated && t.confirmed_at && <span className="font-semibold text-green-700">✔️ teyit edildi</span>}
                   {t.status === "iptal" && <span>İptal</span>}
                 </div>
               </div>
@@ -52,7 +56,18 @@ export default function TaskList({ tasks, action, report, asAssignee, meId, show
                   </ActionForm>
                 </div>
               )}
-              {t.status !== "acik" && !fromOther && (
+              {awaiting && !fromOther && confirm && (
+                <div className="flex flex-wrap items-start gap-2">
+                  <ActionForm action={confirm} submitLabel="✔️ Teyit et, yapıldı" resetOnSuccess={false}>
+                    <input type="hidden" name="id" value={t.id} /><input type="hidden" name="ok" value="1" />
+                  </ActionForm>
+                  <ActionForm action={confirm} submitLabel="↩️ Yapılmamış" className="flex items-start gap-2" resetOnSuccess={false}>
+                    <input type="hidden" name="id" value={t.id} /><input type="hidden" name="ok" value="0" />
+                    <input name="note" placeholder="Ne eksik? (kişiye gider)" className="input w-44 py-1 text-sm" />
+                  </ActionForm>
+                </div>
+              )}
+              {t.status !== "acik" && !fromOther && !(awaiting && confirm) && (
                 <ActionForm action={action} submitLabel="Geri aç" resetOnSuccess={false}>
                   <input type="hidden" name="id" value={t.id} />
                   <input type="hidden" name="status" value="acik" />
@@ -75,10 +90,11 @@ export default function TaskList({ tasks, action, report, asAssignee, meId, show
 
             {t.status === "acik" && fromOther && (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <ActionForm action={action} submitLabel="✅ Yapıldı, açıklamayı gönder" className="flex flex-col gap-2">
+                <ActionForm action={action} submitLabel="☑️ Yapıldı (tikle)" className="flex flex-col gap-2">
                   <input type="hidden" name="id" value={t.id} />
                   <input type="hidden" name="status" value="yapildi" />
-                  <textarea name="note" required minLength={10} rows={2} placeholder="Ne yaptın? (zorunlu, görevi verene gider)" className="input text-sm" />
+                  <input name="note" placeholder="Kısa not (isteğe bağlı)" className="input text-sm" />
+                  <span className="text-xs text-slate-500">Tikleyince görevi veren kişiye teyit için bildirim gider.</span>
                 </ActionForm>
                 {report && (
                   <ActionForm action={report} submitLabel="💬 Durum bildir" className="flex flex-col gap-2">

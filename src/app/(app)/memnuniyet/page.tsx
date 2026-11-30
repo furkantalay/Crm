@@ -7,7 +7,7 @@ import ActionForm from "@/components/ActionForm";
 import { redistribute, updateSatisfaction } from "./actions";
 
 type SP = Promise<Record<string, string | undefined>>;
-const STATUS: Record<string, string> = { bekliyor: "Bekliyor", arandi: "Arandı", ulasilamadi: "Ulaşılamadı", memnun: "Memnun", sikayet_var: "Şikayet Var" };
+const STATUS: Record<string, string> = { bekliyor: "Bekliyor", arandi: "Arandı", ulasilamadi: "Ulaşılamadı", memnun: "Memnun", baslamadi: "Eğitime başlamadı", sikayet_var: "Şikayet Var" };
 const PAGE = 50;
 
 export default async function SatisfactionPage({ searchParams }: { searchParams: SP }) {
@@ -31,7 +31,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
     .select("id, customer_id, status, note, called_at, created_at, due_on, pitched_trainings, pitched_ads, review_asked, review_link_sent, review_done, review_followup_on, sale:sales(order_date, amount), customer:customers(full_name, phone, sector), sold:profiles!satisfaction_calls_sold_by_fkey(full_name), resp:profiles!satisfaction_calls_responsible_id_fkey(full_name)", { count: "exact" })
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (view === "bugun") {
-    q = q.or(`and(status.in.(bekliyor,ulasilamadi),due_on.lte.${today}),and(status.eq.memnun,review_done.not.is.true,review_followup_on.lte.${today})`)
+    q = q.or(`and(status.in.(bekliyor,ulasilamadi,baslamadi),due_on.lte.${today}),and(status.eq.memnun,review_done.not.is.true,review_followup_on.lte.${today})`)
       .order("due_on", { ascending: true });
     if (!staff) q = q.eq("responsible_id", me.id);
   } else q = q.order("created_at", { ascending: false });
@@ -63,7 +63,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
 
       <div className="card border-l-4 border-green-500 text-sm">
         <b>Memnuniyet araması zorunludur.</b> Her aramada: (1) memnuniyetini sorun, (2) diğer eğitimlerimizi ve reklam yönetimini anlatın,
-        (3) memnun olan herkesten <b>Google yorumu</b> isteyin ve linki WhatsApp&apos;tan gönderin. Yorum yapmayanlar 3 gün sonra tekrar listenize düşer.
+        (3) memnun olan herkesten <b>Google yorumu</b> isteyin ve linki WhatsApp&apos;tan gönderin. Yorum yapmayanlar 3 gün sonra, eğitime henüz başlamayanlar (&quot;Eğitime başlamadı&quot; seçin ya da notta yazın) 15 gün sonra tekrar listenize düşer.
         {reviewUrl && <> Yorum linki: <a href={reviewUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-700 underline">{reviewUrl}</a></>}
       </div>
 
@@ -147,7 +147,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
                 <td className="td">{r.sold?.full_name ?? "-"}</td>
                 {staff && <td className="td">{r.resp?.full_name ?? "-"}</td>}
                 <td className="td whitespace-nowrap">{date(r.sale?.order_date)}</td>
-                <td className={`td whitespace-nowrap ${r.due_on && r.due_on < today && ["bekliyor", "ulasilamadi"].includes(r.status) ? "font-semibold text-red-700" : ""}`}>
+                <td className={`td whitespace-nowrap ${r.due_on && r.due_on < today && ["bekliyor", "ulasilamadi", "baslamadi"].includes(r.status) ? "font-semibold text-red-700" : ""}`}>
                   {date(r.due_on)}{r.status === "memnun" && !r.review_done && r.review_followup_on && <div className="text-xs text-amber-700">Yorum kontrolü: {date(r.review_followup_on)}</div>}</td>
                 <td className="td whitespace-nowrap">{dateTime(r.called_at)}</td>
                 <td className="td">

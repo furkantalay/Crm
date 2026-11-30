@@ -2,22 +2,23 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import VoiceNote from "@/components/VoiceNote";
 import TaskList, { type Task } from "@/components/TaskList";
-import { assistantAdd, setTaskStatus } from "./actions";
+import { assistantAdd, confirmTask, setTaskStatus } from "./actions";
 
-const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, created_at, created_by, assignee, person:profiles!assignee(full_name)";
+const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, confirmed_at, created_at, created_by, assignee, person:profiles!assignee(full_name)";
 
 export default async function AssistantPage() {
   const me = await requireRole(["admin", "yonetici", "analist"]);
   const supabase = await createClient();
   const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
   const [{ data: open }, { data: done }] = await Promise.all([
-    supabase.from("tasks").select(SEL).eq("created_by", me.id).eq("status", "acik").order("due_at", { ascending: true, nullsFirst: false }),
-    supabase.from("tasks").select(SEL).eq("created_by", me.id).neq("status", "acik").gte("created_at", weekAgo).order("done_at", { ascending: false }).limit(30),
+    supabase.from("tasks").select(SEL).eq("created_by", me.id).or("status.eq.acik,and(status.eq.yapildi,confirmed_at.is.null)").order("due_at", { ascending: true, nullsFirst: false }),
+    supabase.from("tasks").select(SEL).eq("created_by", me.id).neq("status", "acik").or("status.eq.iptal,confirmed_at.not.is.null").gte("created_at", weekAgo).order("done_at", { ascending: false }).limit(30),
   ]);
   const all = (open ?? []) as unknown as Task[];
   const mine = all.filter((t) => !t.assignee || t.assignee === me.id);
   const team = all.filter((t) => t.assignee && t.assignee !== me.id);
-  const late = team.filter((t) => t.due_at && new Date(t.due_at) < new Date()).length;
+  const late = team.filter((t) => t.status === "acik" && t.due_at && new Date(t.due_at) < new Date()).length;
+  const toConfirm = team.filter((t) => t.status === "yapildi").length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -36,12 +37,12 @@ export default async function AssistantPage() {
       </div>
 
       <div className="card p-0">
-        <h2 className="p-4 pb-0 text-lg font-semibold">👥 Ekibe verdiklerim ({team.length}){late ? <span className="ml-2 text-sm text-red-600">{late} gecikmiş</span> : null}</h2>
-        <TaskList tasks={team} action={setTaskStatus} showPerson empty="Ekipte bekleyen iş yok." />
+        <h2 className="p-4 pb-0 text-lg font-semibold">👥 Ekibe verdiklerim ({team.length}){late ? <span className="ml-2 text-sm text-red-600">{late} gecikmiş</span> : null}{toConfirm ? <span className="ml-2 text-sm text-amber-700">{toConfirm} teyit bekliyor</span> : null}</h2>
+        <TaskList tasks={team} action={setTaskStatus} confirm={confirmTask} showPerson empty="Ekipte bekleyen iş yok." />
       </div>
 
       <div className="card p-0">
-        <h2 className="p-4 pb-0 text-lg font-semibold">Son 7 gün tamamlanan / iptal</h2>
+        <h2 className="p-4 pb-0 text-lg font-semibold">Son 7 gün teyit edilen / iptal</h2>
         <TaskList tasks={(done ?? []) as unknown as Task[]} action={setTaskStatus} showPerson empty="Henüz yok." />
       </div>
     </div>

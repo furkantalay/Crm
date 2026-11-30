@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, PERMS, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ActionForm from "@/components/ActionForm";
-import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice, saveReceiptAccounts } from "./actions";
+import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice, saveReceiptAccounts, saveMinPrices } from "./actions";
 import { receiptAccounts } from "@/lib/receipts";
 
 const CATS: Record<string, string> = {
@@ -13,10 +13,11 @@ const CATS: Record<string, string> = {
 export default async function SettingsPage() {
   const me = await requireRole(["admin", "yonetici"]);
   const supabase = await createClient();
-  const [{ data: company }, { data: lookups }, { data: webformUrl }] = await Promise.all([
+  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }] = await Promise.all([
     supabase.from("companies").select("name, default_logout_minutes").single(),
     supabase.from("lookups").select("id, category, label, sort_order, is_active, is_won").order("sort_order"),
     me.role === "admin" ? supabase.rpc("webform_url") : Promise.resolve({ data: null }),
+    supabase.from("products").select("id, name, list_price, min_price").eq("is_active", true).order("list_price", { ascending: false }),
   ]);
 
   return (
@@ -42,6 +43,27 @@ export default async function SettingsPage() {
             Form gelir gelmez CRM&apos;e data olarak düşer ve dağıtılır; aynı kişi Google Sheet&apos;ten de gelirse tekrar oluşmaz. Bağlantıyı kimseyle paylaşmayın.
           </p>
           <input readOnly value={String(webformUrl)} className="input font-mono text-xs" />
+        </div>
+      )}
+
+      {me.role === "admin" && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">🟠 Eğitim alt tutarları (ödeme bağlantısı)</h2>
+          <p className="mb-3 text-sm text-slate-600">
+            Satışçı ödeme bağlantısını istediği tutarda oluşturabilir. Tutar seçilen eğitimlerin alt tutarları toplamının altındaysa
+            bağlantı oluşmaz, yönetici onayına düşer (Ödeme onayları ekranı). Boş bırakılan eğitimde sınır yoktur.
+          </p>
+          <ActionForm action={saveMinPrices} submitLabel="Kaydet" resetOnSuccess={false} className="space-y-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {(products ?? []).map((p) => (
+                <div key={p.id} className="flex items-center gap-2">
+                  <input type="hidden" name="pid" value={p.id} />
+                  <span className="flex-1 text-sm">{p.name} <span className="text-xs text-slate-500">(liste {Number(p.list_price ?? 0).toLocaleString("tr-TR")} ₺)</span></span>
+                  <input name="min" defaultValue={p.min_price ?? ""} inputMode="decimal" placeholder="Alt tutar ₺" className="input w-32" />
+                </div>
+              ))}
+            </div>
+          </ActionForm>
         </div>
       )}
 

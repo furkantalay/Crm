@@ -39,6 +39,13 @@ export async function addSale(_: ActionState, form: FormData): Promise<ActionSta
   if (!amount || amount <= 0) return { error: "Tutar girin." };
   const sellerId = isStaff(me.role) ? (str(form, "seller_id") ?? me.id) : me.id;
   const productIds = form.getAll("product_ids").map(String).filter(Boolean);
+  const receiptFile = form.get("receipt");
+  const pmId = str(form, "payment_method_id");
+  if (pmId) {
+    const { data: pm } = await supabase.from("lookups").select("label").eq("id", pmId).maybeSingle();
+    if (pm && /havale|eft/i.test(pm.label) && !(receiptFile instanceof File && receiptFile.size > 0))
+      return { error: "Havale/EFT satışı dekontsuz kaydedilemez. Dekontu ekleyip paranın geldiği hesabı seçin." };
+  }
 
   const { data: sale, error } = await supabase.from("sales").insert({
     company_id: me.company_id, customer_id: customerId, seller_id: sellerId, created_by: me.id,
@@ -127,20 +134,56 @@ async function fnError(error: unknown, fallback: string) {
 }
 
 export async function createPaymentLink(_: LinkState, form: FormData): Promise<LinkState> {
-  await getMe();
+  const me = await getMe();
   const supabase = await createClient();
   const customerId = Number(form.get("customer_id"));
   const amount = numOf(form, "amount");
   if (!amount || amount <= 0) return { error: "Tutar girin." };
   const provider = str(form, "provider") === "stripe" ? "stripe" : "iyzico";
   const currency = provider === "stripe" ? (str(form, "currency") ?? "USD") : "TRY";
+  const productIds = form.getAll("product_ids").map(String).filter(Boolean);
+  if (me.role === "satisci" && !productIds.length) return { error: "Eğitimi / paketi seçin." };
+  // Satışçı alt tutarın altında bağlantı isterse yönetici onayına düşer
+  if (me.role === "satisci" && currency === "TRY") {
+    const { data: floor } = await supabase.rpc("link_floor", { p_company: me.company_id, p_products: productIds });
+    if (floor && amount < Number(floor)) {
+      const { error: rqErr } = await supabase.from("payment_link_requests").insert({
+        company_id: me.company_id, customer_id: customerId, requested_by: me.id, provider, currency, amount,
+        product_ids: productIds, description: str(form, "description"), floor: Number(floor), reason: str(form, "reason"),
+      });
+      if (rqErr) return { error: "Onay isteği gönderilemedi: " + rqErr.message };
+      revalidatePath(`/datalar/${customerId}`);
+      return { ok: `Tutar alt tutarın (${Number(floor).toLocaleString("tr-TR")} ₺) altında. Yönetici onayına gönderildi; onaylanınca bağlantı burada hazır olur ve size bildirim gelir.` };
+    }
+  }
   const { data, error } = await supabase.functions.invoke(provider === "stripe" ? "stripe-link" : "iyzico-link", {
-    body: { action: "create", customer_id: customerId, amount, currency, product_ids: form.getAll("product_ids").map(String).filter(Boolean),
+    body: { action: "create", customer_id: customerId, amount, currency, product_ids: productIds,
             description: str(form, "description") },
   });
   if (error || !data?.url) return { error: await fnError(error, "Bağlantı oluşturulamadı.") };
   revalidatePath(`/datalar/${customerId}`);
   return { ok: "Bağlantı hazır. Kopyalayıp müşteriye gönderin; ödeme gelince satış kendiliğinden girilir.", link: data.url };
+}
+
+export async function addInvoice(_: ActionState, form: FormData): Promise<ActionState> {
+  const me = await getMe();
+  const supabase = await createClient();
+  const customerId = Number(form.get("customer_id"));
+  const kind = str(form, "kind") === "kurumsal" ? "kurumsal" : "bireysel";
+  const title = str(form, "title");
+  const taxNo = (str(form, "tax_no") ?? "").replace(/\D/g, "") || null;
+  if (!title) return { error: kind === "kurumsal" ? "Şirket unvanını yazın." : "Ad soyadı yazın." };
+  if (kind === "kurumsal" && (!taxNo || taxNo.length !== 10 || !str(form, "tax_office"))) return { error: "Kurumsal faturada 10 haneli vergi no ve vergi dairesi gerekli." };
+  if (kind === "bireysel" && taxNo && taxNo.length !== 11) return { error: "TC kimlik no 11 hane olmalı (bilinmiyorsa boş bırakın)." };
+  if (!str(form, "address")) return { error: "Fatura adresini yazın." };
+  const { error } = await supabase.from("invoice_requests").insert({
+    company_id: me.company_id, customer_id: customerId, sale_id: Number(form.get("sale_id")) || null, kind, title, tax_no: taxNo,
+    tax_office: str(form, "tax_office"), address: str(form, "address"), email: str(form, "email"), note: str(form, "note"), created_by: me.id,
+  });
+  if (error) return { error: "Kaydedilemedi: " + error.message };
+  revalidatePath(`/datalar/${customerId}`);
+  revalidatePath("/faturalar");
+  return { ok: "Fatura bilgisi kaydedildi. Selen Hanım'a fatura kesmesi için bildirim gitti." };
 }
 
 export async function cancelPaymentLink(_: LinkState, form: FormData): Promise<LinkState> {

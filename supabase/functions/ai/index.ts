@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "receipt_check") {
-      // Dekontu okur ve kayıtla karşılaştırır. Modele müşteri adı gönderilmez; isim karşılaştırması burada yapılır.
+      // Dekontu okur ve kayıtla karşılaştırır. Modele müşteri adı gönderilmez; isim karşılaştırması burada yapılır (farklı isim kabul edilir).
       const id = Number(body.receipt_id);
       if (!id) return json({ error: "geçersiz" }, 400);
       const ctx = await rpc("receipt_context", { p_id: id });
@@ -297,7 +297,7 @@ Deno.serve(async (req) => {
       const recv = (ctx.receivers ?? []) as string[];
       if (recv.length && got.alici && !recv.some((n) => [...toks(n)].some((t) => toks(got.alici).has(t)))) issues.push(`Alıcı şirket hesabı gibi görünmüyor: ${got.alici}`);
       const notes: string[] = [];
-      if (nameHit === false) notes.push("Gönderen adı müşteri adından farklı (başkası ödemiş olabilir)");
+      if (nameHit === false) notes.push("Gönderen farklı kişi (kabul edilir)");
       const status = issues.length ? "uyusmazlik" : "uygun";
       const result = { ...got, beklenen: expected, isim_uyumu: nameHit == null ? null : nameHit ? "ayni" : "farkli",
         ozet: [...issues, ...notes].join(" · ") || "Tutar kayıtla aynı.", model: rb.model };

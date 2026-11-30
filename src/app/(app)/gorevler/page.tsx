@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import TaskList, { type Task } from "@/components/TaskList";
 import { setTaskStatus, reportTask } from "../asistan/actions";
 
-const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, created_at, created_by, assignee, creator:profiles!created_by(full_name)";
+const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, confirmed_at, created_at, created_by, assignee, creator:profiles!created_by(full_name)";
 
 export default async function MyTasksPage() {
   const me = await getMe();
@@ -17,7 +17,7 @@ export default async function MyTasksPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="text-3xl font-bold">📌 Görevlerim</h1>
-        <p className="text-slate-600">Sana verilen işler. Bitirince &quot;Yapıldı&quot;ya bas ve ne yaptığını yaz; açıklama görevi veren kişiye gider. Bitmediyse &quot;Durum bildir&quot; ile ne aşamada olduğunu yaz. Takipli görevler bitene kadar 30 dakikada bir sorulur.</p>
+        <p className="text-slate-600">Sana verilen işler. Bitirince &quot;Yapıldı (tikle)&quot;ye bas; görevi veren kişiye teyit için bildirim gider, teyit edince sana haber gelir. Bitmediyse &quot;Durum bildir&quot; ile ne aşamada olduğunu yaz. Takipli görevler bitene kadar 30 dakikada bir sorulur.</p>
       </div>
       <div className="card p-0">
         <h2 className="p-4 pb-0 text-lg font-semibold">Açık ({(open ?? []).length})</h2>

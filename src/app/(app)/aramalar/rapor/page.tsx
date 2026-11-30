@@ -30,7 +30,7 @@ export default async function CallReportPage({ searchParams }: { searchParams: S
     p.out += r.out_calls; p.ans += r.answered; p.inc += r.in_calls; p.miss += r.missed; p.talk += r.talk_seconds; p.days += 1;
     people.set(r.user_id, p);
   }
-  const totals = [...people.entries()].sort((a, b) => b[1].talk - a[1].talk);
+  const totals = [...people.entries()].filter(([, p]) => p.out + p.inc + p.miss > 0).sort((a, b) => b[1].talk - a[1].talk);
   const days = [...new Set(rows.map((r) => r.day))];
   const maxTalk = Math.max(1, ...rows.map((r) => r.talk_seconds));
 

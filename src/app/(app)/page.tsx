@@ -40,7 +40,8 @@ export default async function PanelPage() {
   const adPrivate = adRows.filter((a) => a.is_admin_private);
   const adSum = adPublic.reduce((s, r) => s + Number(r.monthly_fee), 0);
   const adPrivSum = adPrivate.reduce((s, r) => s + Number(r.monthly_fee), 0);
-  const sellers = (summary.data ?? []).filter((s) => isStaff(me.role) || s.seller_id === me.id);
+  const sellers = (summary.data ?? []).filter((s) => isStaff(me.role) || s.seller_id === me.id)
+    .filter((s) => s.seller_id === me.id || Number(s.active_data) > 0 || Number(s.month_sales) > 0); // verisi olmayanlar listelenmez
   const manager = me.role === "admin" || me.role === "yonetici";
   const seeNet = can(me, "net");
   const prim = manager && can(me, "prim") ? new Map((await loadCommissions(todayIst().slice(0, 7))).rows.map((r) => [r.seller_id, r])) : null;

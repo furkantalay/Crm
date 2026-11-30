@@ -35,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/gorevler", label: "Görevlerim", show: r !== "admin" && !analyst },
     { href: "/sicak-liste", label: "🔥 Sıcak liste", show: r === "satisci" || viewer },
     { href: "/", label: "Panel", show: true },
+    { href: "/satis-duvari", label: "🎉 Satış Duvarı", show: r === "satisci" || viewer },
     { href: "/ekip", label: "Ekip Durumu", show: viewer },
     { href: "/dagitim", label: "Data Dağıtımı", show: manager },
     { href: "/havuz", label: "🗂️ Data havuzu", show: r === "admin" || r === "yonetici" || r === "dataci" || analyst },

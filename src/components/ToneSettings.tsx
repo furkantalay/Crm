@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { KIND_LABEL, TONES, playTone, setTone, setVolume, toneFor, unlockAudio, volume, type NotifyKind, type ToneId, type Volume } from "@/lib/tones";
 
-const KINDS: NotifyKind[] = ["gorev", "program", "odeme", "kutlama", "genel"];
+const KINDS: NotifyKind[] = ["gorev", "program", "odeme", "kutlama", "satis_duyuru", "genel"];
 
 /** Bildirim sesi seçimi (bu cihaz için). Seçilen ton CRM açıkken çalar. */
 export default function ToneSettings() {
   const [sel, setSel] = useState<Record<NotifyKind, ToneId> | null>(null);
   const [vol, setVol] = useState<Volume>("yuksek");
   useEffect(() => {
-    setSel({ odeme: toneFor("odeme"), program: toneFor("program"), gorev: toneFor("gorev"), kutlama: toneFor("kutlama"), genel: toneFor("genel") });
+    setSel({ odeme: toneFor("odeme"), program: toneFor("program"), gorev: toneFor("gorev"), kutlama: toneFor("kutlama"), satis_duyuru: toneFor("satis_duyuru"), genel: toneFor("genel") });
     setVol(volume());
   }, []);
   if (!sel) return null;

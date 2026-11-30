@@ -1,6 +1,6 @@
 /** Bildirim sesleri: dosya gerektirmeden tarayıcıda sentezlenir (WebAudio). */
 export type ToneId = "alarm" | "zil" | "melodi" | "dikkat" | "kasa" | "fanfar" | "bip" | "sessiz";
-export type NotifyKind = "genel" | "odeme" | "program" | "gorev" | "kutlama";
+export type NotifyKind = "genel" | "odeme" | "program" | "gorev" | "kutlama" | "satis_duyuru";
 export type Volume = "normal" | "yuksek" | "cok";
 
 export const TONES: { id: ToneId; label: string }[] = [
@@ -20,13 +20,14 @@ export const KIND_LABEL: Record<NotifyKind, string> = {
   program: "Günün programı ve hatırlatmalar",
   gorev: "Görev takibi",
   kutlama: "Satış yaptığımda (kutlama)",
+  satis_duyuru: "Ekipten biri satış yapınca / beni tebrik edince",
 };
 
-const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "alarm", gorev: "alarm", kutlama: "fanfar" };
+const DEFAULTS: Record<NotifyKind, ToneId> = { genel: "zil", odeme: "kasa", program: "alarm", gorev: "alarm", kutlama: "fanfar", satis_duyuru: "melodi" };
 const GAIN: Record<Volume, number> = { normal: 1.5, yuksek: 3, cok: 5 };
 
 const kindOf = (kind: string): NotifyKind =>
-  kind === "odeme" || kind === "program" || kind === "gorev" || kind === "kutlama" ? kind : "genel";
+  kind === "odeme" || kind === "program" || kind === "gorev" || kind === "kutlama" || kind === "satis_duyuru" ? kind : "genel";
 
 export function toneFor(kind: string): ToneId {
   const k = kindOf(kind);

@@ -25,7 +25,7 @@ function blink(text: string) {
 const IMPORTANT = new Set(["gorev", "program", "odeme"]);
 const STYLE: Record<string, string> = {
   gorev: "border-l-8 border-amber-500 bg-amber-50", program: "border-l-8 border-red-500 bg-red-50",
-  odeme: "border-l-8 border-green-600 bg-green-50", kutlama: "border-l-8 border-fuchsia-500 bg-fuchsia-50",
+  odeme: "border-l-8 border-green-600 bg-green-50", kutlama: "border-l-8 border-fuchsia-500 bg-fuchsia-50", satis_duyuru: "border-l-8 border-amber-400 bg-amber-50",
 };
 
 /** Yeni bildirimleri anlık (Realtime) ve 20 sn'de bir yoklayarak alır; ekranda büyük kutu + yüksek ses + (izin varsa) tarayıcı bildirimi gösterir. */

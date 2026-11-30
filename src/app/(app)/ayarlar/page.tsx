@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, PERMS, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ActionForm from "@/components/ActionForm";
-import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveCoachVoice, saveReceiptAccounts, saveMinPrices, saveTeamGoal } from "./actions";
+import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveCoachVoice, saveReceiptAccounts, saveMinPrices, saveTeamGoal, saveSellerGoals } from "./actions";
 import { receiptAccounts } from "@/lib/receipts";
 
 const CATS: Record<string, string> = {
@@ -13,12 +13,16 @@ const CATS: Record<string, string> = {
 export default async function SettingsPage() {
   const me = await requireRole(["admin", "yonetici"]);
   const supabase = await createClient();
-  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }] = await Promise.all([
+  const goalMonth = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 7);
+  const nextMonth = (() => { const [y, m] = goalMonth.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; })();
+  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }, { data: goalSellers }, { data: sGoals }] = await Promise.all([
     supabase.from("companies").select("name, default_logout_minutes, settings").single(),
     supabase.from("lookups").select("id, category, label, sort_order, is_active, is_won").order("sort_order"),
     me.role === "admin" ? supabase.rpc("webform_url") : Promise.resolve({ data: null }),
     supabase.from("products").select("id, name, list_price, min_price").eq("is_active", true).order("list_price", { ascending: false }),
     me.role === "admin" ? supabase.rpc("web_order_url") : Promise.resolve({ data: null }),
+    supabase.from("profiles").select("id, full_name").eq("role", "satisci").eq("is_active", true).neq("full_name", "WEB").order("full_name"),
+    supabase.from("seller_goals").select("user_id, month, amount").in("month", [`${goalMonth}-01`, `${nextMonth}-01`]),
   ]);
 
   return (
@@ -62,6 +66,28 @@ export default async function SettingsPage() {
           </div>
         );
       })()}
+
+      {me.role === "admin" && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">⭐ Satışçıların kişisel hedefleri</h2>
+          <p className="mb-3 text-sm text-slate-600">Ekip hedefinin yanında her satışçının kendi aylık hedefi. Satışçı yalnız kendi hedefini ve ilerlemesini ana ekranında görür; %50 ve %100&apos;de kendisine kutlama gelir. Boş bırakılan kişinin o ayki hedefi kalkar.</p>
+          <div className="grid gap-4 md:grid-cols-2">
+            {[goalMonth, nextMonth].map((m) => (
+              <ActionForm key={m} action={saveSellerGoals} submitLabel={`${m} hedeflerini kaydet`} resetOnSuccess={false} className="space-y-2 rounded-lg bg-slate-50 p-3">
+                <input type="hidden" name="month" value={m} />
+                <div className="text-sm font-semibold">{m}</div>
+                {(goalSellers ?? []).map((u) => (
+                  <div key={u.id} className="flex items-center justify-between gap-2">
+                    <span className="text-sm">{u.full_name}</span>
+                    <input name={`g_${u.id}`} inputMode="numeric" placeholder="ör. 500000" className="input w-36"
+                      defaultValue={(sGoals ?? []).find((g) => g.user_id === u.id && g.month === `${m}-01`)?.amount ?? ""} />
+                  </div>
+                ))}
+              </ActionForm>
+            ))}
+          </div>
+        </div>
+      )}
 
       {me.role === "admin" && webOrderUrl && (
         <div className="card">

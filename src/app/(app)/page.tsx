@@ -45,6 +45,7 @@ export default async function PanelPage() {
     .filter((s) => s.seller_id === me.id || Number(s.active_data) > 0 || Number(s.month_sales) > 0); // verisi olmayanlar listelenmez
   const manager = me.role === "admin" || me.role === "yonetici";
   const seeNet = can(me, "net");
+  const goals = manager ? new Map(((await supabase.from("seller_goals").select("user_id, amount").eq("month", monthStart)).data ?? []).map((g) => [g.user_id, Number(g.amount)])) : null;
   const prim = manager && can(me, "prim") ? new Map((await loadCommissions(todayIst().slice(0, 7))).rows.map((r) => [r.seller_id, r])) : null;
   const todayCount = me.role === "satisci" ? (((await supabase.rpc("my_day", { p_user: me.id })).data ?? []) as { kind: string }[]) : null;
   const mine = me.role === "satisci" ? ((await supabase.rpc("my_commission", { p_month: monthStart })).data as Mine[] | null)?.[0] ?? null : null;
@@ -98,7 +99,7 @@ export default async function PanelPage() {
           <thead className="bg-slate-50">
             <tr>
               <th className="th">Satışçı</th><th className="th">Elindeki Data</th>
-              <th className="th">Bu Ay Satış</th><th className="th">Bu Ay Ciro</th>
+              <th className="th">Bu Ay Satış</th><th className="th">Bu Ay Ciro</th>{goals && <th className="th">Kendi Hedefi</th>}
               <th className="th">Toplam Satış</th><th className="th">Toplam Ciro</th>
               {prim && <th className="th">Bu Ay Prim</th>}
             </tr>
@@ -110,6 +111,7 @@ export default async function PanelPage() {
                 <td className="td">{num(s.active_data)}</td>
                 <td className="td">{num(s.month_sales)}</td>
                 <td className="td">{tl(s.month_revenue)}</td>
+                {goals && <td className="td whitespace-nowrap">{goals.get(s.seller_id) ? <><b>%{Math.round(Number(s.month_revenue) * 100 / goals.get(s.seller_id)!)}</b> <span className="text-xs text-slate-500">/ {tl(goals.get(s.seller_id)!)}</span></> : <span className="text-slate-400">—</span>}</td>}
                 <td className="td">{num(s.total_sales)}</td>
                 <td className="td">{tl(s.total_revenue)}</td>
                 {prim && (() => { const c = prim.get(s.seller_id); return (

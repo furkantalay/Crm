@@ -6,6 +6,7 @@ import { tl } from "@/lib/format";
 export type Fun = {
   goal: { month: string; pct: number; target: number | null; total: number | null } | null;
   streak: number | null;
+  my_goal?: { target: number; total: number; pct: number } | null;
   badges: Record<string, number>;
   recent_badges: { badge: string; note: string | null; at: string }[];
   mvp: { cat: string; name: string; avatar: string | null; color: string | null; value: number; week: string }[];
@@ -38,6 +39,21 @@ export default function HomeFun({ fun, name, seller }: { fun: Fun | null; name: 
             </div>
           )}
         </div>
+        {fun.my_goal && (() => {
+          const mg = fun.my_goal; const mp = Math.min(100, Number(mg.pct));
+          return (
+            <div className="mt-4">
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">
+                <span>⭐ Senin {month || "bu ay"} hedefin: {tl(mg.target)}</span>
+                <span className="text-lg">%{Number(mg.pct).toLocaleString("tr-TR")} · {tl(mg.total)}</span>
+              </div>
+              <div className="h-4 overflow-hidden rounded-full bg-white/25">
+                <div className="h-full rounded-full bg-yellow-200 transition-all" style={{ width: `${mp}%` }} />
+              </div>
+              <div className="mt-1 text-xs text-white/80">{mg.total >= mg.target ? "Hedefini tamamladın, şimdi rekor zamanı! 🏆" : `Hedefine ${tl(mg.target - mg.total)} kaldı`}</div>
+            </div>
+          );
+        })()}
         {g && (
           <div className="mt-4">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">

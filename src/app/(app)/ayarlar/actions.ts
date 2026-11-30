@@ -136,3 +136,27 @@ export async function saveTeamGoal(_: S, f: FormData): Promise<S> {
   revalidatePath("/ayarlar"); revalidatePath("/");
   return { ok: amount ? "Hedef kaydedildi 🎯" : "Hedef kaldırıldı." };
 }
+
+/** Satışçıların kişisel aylık hedefleri. Boş bırakılan satışçının o ayki hedefi silinir. */
+export async function saveSellerGoals(_: S, f: FormData): Promise<S> {
+  const me = await requireRole(["admin"]);
+  const month = String(f.get("month") ?? "");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Ay seçin." };
+  const supabase = await createClient();
+  const ups: { company_id: string; user_id: string; month: string; amount: number }[] = [];
+  const dels: string[] = [];
+  for (const [k, v] of f.entries()) {
+    if (!k.startsWith("g_")) continue;
+    const uid = k.slice(2);
+    const n = Number(String(v).replace(/\./g, "").replace(",", "."));
+    if (Number.isFinite(n) && n > 0) ups.push({ company_id: me.company_id, user_id: uid, month: `${month}-01`, amount: Math.round(n) });
+    else dels.push(uid);
+  }
+  if (ups.length) {
+    const { error } = await supabase.from("seller_goals").upsert(ups, { onConflict: "user_id,month" });
+    if (error) return { error: "Kaydedilemedi: " + error.message };
+  }
+  if (dels.length) await supabase.from("seller_goals").delete().eq("month", `${month}-01`).in("user_id", dels);
+  revalidatePath("/ayarlar"); revalidatePath("/");
+  return { ok: "Kişisel hedefler kaydedildi ⭐" };
+}

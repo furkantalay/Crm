@@ -13,11 +13,12 @@ const CATS: Record<string, string> = {
 export default async function SettingsPage() {
   const me = await requireRole(["admin", "yonetici"]);
   const supabase = await createClient();
-  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }] = await Promise.all([
+  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }] = await Promise.all([
     supabase.from("companies").select("name, default_logout_minutes").single(),
     supabase.from("lookups").select("id, category, label, sort_order, is_active, is_won").order("sort_order"),
     me.role === "admin" ? supabase.rpc("webform_url") : Promise.resolve({ data: null }),
     supabase.from("products").select("id, name, list_price, min_price").eq("is_active", true).order("list_price", { ascending: false }),
+    me.role === "admin" ? supabase.rpc("web_order_url") : Promise.resolve({ data: null }),
   ]);
 
   return (
@@ -43,6 +44,17 @@ export default async function SettingsPage() {
             Form gelir gelmez CRM&apos;e data olarak düşer ve dağıtılır; aynı kişi Google Sheet&apos;ten de gelirse tekrar oluşmaz. Bağlantıyı kimseyle paylaşmayın.
           </p>
           <input readOnly value={String(webformUrl)} className="input font-mono text-xs" />
+        </div>
+      )}
+
+      {me.role === "admin" && webOrderUrl && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">🛒 Web sitesi satışları (sistemler.io)</h2>
+          <p className="mb-2 text-sm text-slate-600">
+            sistemler.io → Otomasyon → <b>CRM - Web satışı aktar</b> iş akışında Webhook eyleminin adresi bu bağlantı olmalı.
+            Siteden ödeme gelince CRM&apos;e <b>WEB</b> satışı olarak düşer (aynı ödeme iki kez girilmez). Bağlantıyı kimseyle paylaşmayın.
+          </p>
+          <input readOnly value={String(webOrderUrl)} className="input font-mono text-xs" />
         </div>
       )}
 

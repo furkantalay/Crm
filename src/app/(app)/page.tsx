@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PrimCard, { type Mine, type Next } from "@/components/PrimCard";
+import HomeFun, { type Fun } from "@/components/HomeFun";
 import { getMe, isStaff, can } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { monthStartIst, num, tl, todayIst } from "@/lib/format";
@@ -48,9 +49,11 @@ export default async function PanelPage() {
   const todayCount = me.role === "satisci" ? (((await supabase.rpc("my_day", { p_user: me.id })).data ?? []) as { kind: string }[]) : null;
   const mine = me.role === "satisci" ? ((await supabase.rpc("my_commission", { p_month: monthStart })).data as Mine[] | null)?.[0] ?? null : null;
   const primNext = mine ? ((await supabase.rpc("my_prim_next")).data as Next) : null;
+  const fun = (await supabase.rpc("home_fun")).data as Fun | null;
 
   return (
     <div className="space-y-6">
+      <HomeFun fun={fun} name={me.full_name} seller={me.role === "satisci"} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">{isStaff(me.role) ? "Genel Panel" : "Panelim"}</h1>
         {manager && <div className="flex gap-2"><a href="/ozet" className="btn-light">☀️ Günün özeti</a><a href="/ekran" target="_blank" className="btn-light">📺 Ofis ekranı</a></div>}

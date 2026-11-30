@@ -3,9 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/format";
 import AutoRefresh from "@/components/AutoRefresh";
 import CheerBar from "./CheerBar";
+import Avatar from "@/components/Avatar";
+import { badgeText } from "@/lib/badges";
 
 type Row = {
-  sale_id: number; seller_id: string; seller_name: string; products: string | null; sold_at: string; order_date: string;
+  sale_id: number; seller_id: string; seller_name: string; avatar_url: string | null; color: string | null; badges: string[]; products: string | null; sold_at: string; order_date: string;
   cheers: Record<string, number>; messages: { who: string; text: string; at: string }[]; my_emojis: string[];
 };
 
@@ -37,10 +39,14 @@ export default async function SalesWallPage({ searchParams }: { searchParams: Pr
             <div key={r.sale_id} id={`s${r.sale_id}`}
               className={`card space-y-2 ${focus === r.sale_id ? "ring-2 ring-fuchsia-400" : ""} ${r.order_date === today ? "border-l-8 border-fuchsia-400" : ""}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="text-lg font-semibold">🔔 {first(r.seller_name)} satış yaptı!{own && <span className="ml-2 text-sm text-fuchsia-700">(sen)</span>}</div>
+                <div className="flex items-center gap-3">
+                  <Avatar name={r.seller_name} url={r.avatar_url} color={r.color} size={44} />
+                  <div className="text-lg font-semibold">🔔 {first(r.seller_name)} satış yaptı!{own && <span className="ml-2 text-sm text-fuchsia-700">(sen)</span>}</div>
+                </div>
                 <div className="text-xs text-slate-500">{dateTime(r.sold_at)}</div>
               </div>
               {r.products && <div className="text-sm text-slate-700">🎓 {r.products}</div>}
+              {r.badges?.length > 0 && <div className="flex flex-wrap gap-1">{r.badges.map((b) => <span key={b} className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{badgeText(b)}</span>)}</div>}
               {r.messages.length > 0 && (
                 <ul className="space-y-1 rounded bg-slate-50 p-2 text-sm">
                   {r.messages.map((m, i) => <li key={i}><b>{first(m.who)}:</b> {m.text}</li>)}

@@ -14,7 +14,8 @@ export default async function OfficeScreen() {
   const supabase = await createClient();
   const month = monthStartIst();
   const today = todayIst();
-  const target = Number((me.company?.settings as Record<string, unknown> | null)?.monthly_target ?? 0);
+  const cs = (me.company?.settings ?? {}) as Record<string, unknown>;
+  const target = Number(((cs.team_goals ?? {}) as Record<string, number>)[month.slice(0, 7)] ?? cs.monthly_target ?? 0);
 
   const [{ data: salesRaw }, { data: sellers }, { data: calls }] = await Promise.all([
     supabase.from("v_sale_list").select("id, order_date, amount, seller_id, seller_name, customer_name, created_at, products")

@@ -5,7 +5,16 @@ import { useEffect, useRef } from "react";
 const COLORS = ["#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#facc15", "#ec4899"];
 
 /** Satış kutlaması: tam ekran konfeti + büyük tebrik yazısı. */
-export default function Celebration({ title, body, onClose, team, onCheer }: { title: string; body: string | null; onClose: () => void; team?: boolean; onCheer?: () => void }) {
+const VARIANT: Record<string, { icon: string; line: string }> = {
+  self: { icon: "🏆", line: "Harikasın, böyle devam! 🚀" },
+  sale: { icon: "🔔", line: "Sıra sende! Bugün sen de bir satış çıkar 🚀" },
+  goal: { icon: "🎯", line: "Hep beraber başarıyoruz! 💪" },
+  mvp: { icon: "🏆", line: "Tebrikler şampiyonlar! Bu hafta sıra kimde? 🔥" },
+  rozet: { icon: "🏅", line: "Yeni rozet kazandın, koleksiyonun büyüyor! ✨" },
+};
+
+export default function Celebration({ title, body, onClose, team, onCheer, variant }: { title: string; body: string | null; onClose: () => void; team?: boolean; onCheer?: () => void; variant?: string }) {
+  const v = VARIANT[variant ?? (team ? "sale" : "self")] ?? VARIANT.self;
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -48,10 +57,10 @@ export default function Celebration({ title, body, onClose, team, onCheer }: { t
       <div className="relative max-w-lg animate-[pop_.5s_ease-out] rounded-3xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 p-1 shadow-2xl"
            onClick={(e) => e.stopPropagation()}>
         <div className="rounded-[1.4rem] bg-white px-8 py-8 text-center">
-          <div className="text-7xl">{team ? "🔔" : "🏆"}</div>
+          <div className="text-7xl">{v.icon}</div>
           <div className="mt-3 text-3xl font-black tracking-tight text-slate-900">{title}</div>
           {body && <div className="mt-3 space-y-1 text-base text-slate-700">{body.split(" · ").filter((x) => !x.startsWith("Tebrik etmek")).map((x, i) => <div key={i}>{x}</div>)}</div>}
-          <div className="mt-4 text-lg font-semibold text-orange-600">{team ? "Sıra sende! Bugün sen de bir satış çıkar 🚀" : "Harikasın, böyle devam! 🚀"}</div>
+          <div className="mt-4 text-lg font-semibold text-orange-600">{v.line}</div>
           {team ? (
             <div className="mt-6 flex justify-center gap-2">
               <button type="button" onClick={onCheer} className="rounded-full bg-fuchsia-600 px-6 py-3 text-lg font-bold text-white hover:bg-fuchsia-700">👏 Tebrik et</button>

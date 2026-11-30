@@ -20,3 +20,42 @@ body {
   .pill { @apply inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700; }
   .label { @apply mb-1 block text-xs font-medium text-slate-600; }
 }
+
+/* ---------- Koyu tema (html.dark) ---------- */
+html.dark { color-scheme: dark; }
+html.dark body { background: #0b1120; color: #e2e8f0; }
+html.dark .card { background: #111827; box-shadow: none; --tw-ring-color: #1f2937; }
+html.dark .input, html.dark select, html.dark textarea { background: #0f172a; border-color: #334155; color: #e2e8f0; }
+html.dark .btn { background: #e2e8f0; color: #0f172a; }
+html.dark .btn:hover { background: #cbd5e1; }
+html.dark .btn-light { background: #1e293b; color: #e2e8f0; --tw-ring-color: #334155; }
+html.dark .btn-light:hover { background: #334155; }
+html.dark .th { color: #94a3b8; }
+html.dark .pill { background: #1e293b; color: #cbd5e1; }
+html.dark .label { color: #94a3b8; }
+html.dark .bg-white { background-color: #111827; }
+html.dark .bg-slate-50 { background-color: #0f172a; }
+html.dark .bg-slate-100 { background-color: #1e293b; }
+html.dark .bg-slate-200 { background-color: #334155; }
+html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
+html.dark .text-slate-900, html.dark .text-slate-800 { color: #f1f5f9; }
+html.dark .text-slate-700 { color: #cbd5e1; }
+html.dark .text-slate-600 { color: #94a3b8; }
+html.dark .text-slate-500 { color: #94a3b8; }
+html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300 { border-color: #1f2937; }
+html.dark .divide-slate-100 > :not(:last-child) { border-color: #1f2937; }
+html.dark .ring-slate-200 { --tw-ring-color: #1f2937; }
+html.dark .text-blue-700 { color: #60a5fa; }
+html.dark .text-green-700 { color: #4ade80; }
+html.dark .text-red-700 { color: #f87171; }
+html.dark .text-amber-700 { color: #fbbf24; }
+html.dark .bg-green-50 { background-color: #052e16; }
+html.dark .bg-red-50 { background-color: #450a0a; }
+html.dark .bg-amber-50 { background-color: #3a2a05; }
+html.dark .bg-fuchsia-50 { background-color: #3b0a3a; }
+html.dark .bg-indigo-50 { background-color: #1e1b4b; }
+html.dark .bg-blue-50 { background-color: #172554; }
+html.dark .text-red-800, html.dark .text-green-800, html.dark .text-amber-800, html.dark .text-amber-900 { color: #fde68a; }
+html.dark .bg-green-100 { background-color: #14532d; }
+html.dark .bg-red-100 { background-color: #7f1d1d; }
+html.dark .bg-amber-100 { background-color: #78350f; }

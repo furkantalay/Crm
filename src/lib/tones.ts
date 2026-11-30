@@ -115,6 +115,6 @@ export function playTone(id: ToneId, repeat = 1, boost = 1) {
 /** Önemli bildirimler (görev, program, ödeme) iki kez çalar. */
 export const playFor = (kind: string) => {
   const k = kindOf(kind);
-  if (kind === "satis_duyuru") return playTone(toneFor(k), 2, 1.8); // ekipten satış: yüksek ve iki kez
+  if (kind === "satis_duyuru" || kind === "ekip_hedef" || kind === "mvp") return playTone(toneFor("satis_duyuru"), 2, 1.8); // ekip kutlaması: yüksek ve iki kez
   playTone(toneFor(k), k === "gorev" || k === "program" ? 2 : 1);
 };

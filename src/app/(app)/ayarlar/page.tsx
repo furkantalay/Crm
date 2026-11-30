@@ -2,7 +2,7 @@ import Link from "next/link";
 import { can, PERMS, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import ActionForm from "@/components/ActionForm";
-import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveTarget, saveCoachVoice, saveReceiptAccounts, saveMinPrices } from "./actions";
+import { addLookup, saveCompany, updateLookup, saveManagerPerms, saveCoachVoice, saveReceiptAccounts, saveMinPrices, saveTeamGoal } from "./actions";
 import { receiptAccounts } from "@/lib/receipts";
 
 const CATS: Record<string, string> = {
@@ -14,7 +14,7 @@ export default async function SettingsPage() {
   const me = await requireRole(["admin", "yonetici"]);
   const supabase = await createClient();
   const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }] = await Promise.all([
-    supabase.from("companies").select("name, default_logout_minutes").single(),
+    supabase.from("companies").select("name, default_logout_minutes, settings").single(),
     supabase.from("lookups").select("id, category, label, sort_order, is_active, is_won").order("sort_order"),
     me.role === "admin" ? supabase.rpc("webform_url") : Promise.resolve({ data: null }),
     supabase.from("products").select("id, name, list_price, min_price").eq("is_active", true).order("list_price", { ascending: false }),
@@ -46,6 +46,22 @@ export default async function SettingsPage() {
           <input readOnly value={String(webformUrl)} className="input font-mono text-xs" />
         </div>
       )}
+
+      {me.role === "admin" && (() => {
+        const goals = ((company?.settings as Record<string, unknown> | null)?.team_goals ?? {}) as Record<string, number>;
+        const now = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 7);
+        return (
+          <div className="card">
+            <h2 className="mb-1 text-lg font-semibold">🎯 Aylık ekip hedefi</h2>
+            <p className="mb-3 text-sm text-slate-600">Herkesin ana ekranında ve ofis ekranında dolan çubuk olarak görünür. Satışçılar yalnız yüzdeyi görür; %50, %75 ve %100&apos;de herkese kutlama gider. Tutarı boş bırakıp kaydederseniz o ayın hedefi kalkar.</p>
+            <ActionForm action={saveTeamGoal} submitLabel="Kaydet" resetOnSuccess={false} className="flex flex-wrap items-end gap-3">
+              <div><label className="label">Ay</label><input type="month" name="month" defaultValue={now} className="input" /></div>
+              <div><label className="label">Hedef (₺)</label><input name="amount" inputMode="numeric" defaultValue={goals[now] ?? ""} className="input w-40" /></div>
+            </ActionForm>
+            {Object.keys(goals).length > 0 && <div className="mt-2 text-xs text-slate-500">Kayıtlı: {Object.entries(goals).sort().map(([m, v]) => `${m}: ${Number(v).toLocaleString("tr-TR")} ₺`).join(" · ")}</div>}
+          </div>
+        );
+      })()}
 
       {me.role === "admin" && webOrderUrl && (
         <div className="card">
@@ -110,15 +126,6 @@ export default async function SettingsPage() {
         </div>
       )}
 
-      {me.role === "admin" && (
-        <div className="card">
-          <h2 className="mb-1 text-lg font-semibold">Aylık satış hedefi</h2>
-          <p className="mb-3 text-sm text-slate-600">Ofis ekranında ilerleme çubuğu olarak görünür (<a href="/ekran" target="_blank" className="underline">ofis ekranını aç</a>).</p>
-          <ActionForm action={saveTarget} submitLabel="Kaydet" resetOnSuccess={false} className="flex flex-wrap items-end gap-3">
-            <div><label className="label">Hedef (₺)</label><input name="monthly_target" inputMode="numeric" defaultValue={String((me.company?.settings as Record<string, unknown> | null)?.monthly_target ?? "")} className="input w-40" placeholder="1500000" /></div>
-          </ActionForm>
-        </div>
-      )}
 
       {me.role === "admin" && (
         <div className="card">

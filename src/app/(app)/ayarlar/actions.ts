@@ -119,3 +119,20 @@ export async function saveMinPrices(_: S, f: FormData): Promise<S> {
   revalidatePath("/ayarlar");
   return { ok: "Alt tutarlar kaydedildi." };
 }
+
+/** Aylık ekip hedefi (companies.settings.team_goals["YYYY-MM"]). */
+export async function saveTeamGoal(_: S, f: FormData): Promise<S> {
+  const me = await requireRole(["admin"]);
+  const month = String(f.get("month") ?? "");
+  const amount = formNum(f, "amount");
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Ay seçin." };
+  const supabase = await createClient();
+  const { data: co } = await supabase.from("companies").select("settings").eq("id", me.company_id).single();
+  const settings = (co?.settings ?? {}) as Record<string, unknown>;
+  const goals = { ...((settings.team_goals ?? {}) as Record<string, number>) };
+  if (amount && amount > 0) goals[month] = Math.round(amount); else delete goals[month];
+  const { error } = await supabase.from("companies").update({ settings: { ...settings, team_goals: goals } }).eq("id", me.company_id);
+  if (error) return { error: "Kaydedilemedi: " + error.message };
+  revalidatePath("/ayarlar"); revalidatePath("/");
+  return { ok: amount ? "Hedef kaydedildi 🎯" : "Hedef kaldırıldı." };
+}

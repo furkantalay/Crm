@@ -42,7 +42,7 @@ export default async function PanelPage() {
   const adPrivSum = adPrivate.reduce((s, r) => s + Number(r.monthly_fee), 0);
   const sellers = (summary.data ?? []).filter((s) => isStaff(me.role) || s.seller_id === me.id);
   const manager = me.role === "admin" || me.role === "yonetici";
-  const seeNet = can(me, "net") || me.role === "satisci";
+  const seeNet = can(me, "net");
   const prim = manager && can(me, "prim") ? new Map((await loadCommissions(todayIst().slice(0, 7))).rows.map((r) => [r.seller_id, r])) : null;
   const todayCount = me.role === "satisci" ? (((await supabase.rpc("my_day", { p_user: me.id })).data ?? []) as { kind: string }[]) : null;
   const mine = me.role === "satisci" ? ((await supabase.rpc("my_commission", { p_month: monthStart })).data as Mine[] | null)?.[0] ?? null : null;

@@ -2,10 +2,12 @@
 import { dateTime, tl } from "@/lib/format";
 import type { Receipt, ReceiptAccount } from "@/lib/receipts";
 import { RECEIPT_STATUS } from "./ReceiptList";
+import ReceiptIgnore from "./ReceiptIgnore";
 
 /** Dekont görselleri: küçük resim (PDF'te simge), tıklayınca tam boyut; altında okunan tutar, gönderen ve kontrol sonucu. */
-export default function ReceiptGallery({ rows, urls, sales = [], accounts = [] }: {
+export default function ReceiptGallery({ rows, urls, sales = [], accounts = [], canIgnore = false, customerId }: {
   rows: Receipt[]; urls: Record<string, string>; sales?: { id: number; label: string }[]; accounts?: ReceiptAccount[];
+  canIgnore?: boolean; customerId?: number;
 }) {
   if (!rows.length) return <p className="text-sm text-slate-500">Henüz dekont yok.</p>;
   return (
@@ -30,6 +32,16 @@ export default function ReceiptGallery({ rows, urls, sales = [], accounts = [] }
             {c.tarih && <div>Dekont tarihi: {String(c.tarih)}</div>}
             {sale && <div className="text-slate-600">Satış: {sale.label}</div>}
             {r.check_status === "uyusmazlik" && c.ozet && <div className="font-medium text-red-700">{String(c.ozet)}</div>}
+            {r.check_status === "yoksayildi" && (
+              <div className="rounded bg-slate-50 p-1 text-slate-600">
+                {c.ozet && <div className="line-through">{String(c.ozet)}</div>}
+                <div>Yoksayıldı{r.ignorer?.full_name ? ` · ${r.ignorer.full_name}` : ""}{r.ignored_at ? ` · ${dateTime(r.ignored_at)}` : ""}</div>
+                {r.ignore_note && <div className="italic">“{r.ignore_note}”</div>}
+              </div>
+            )}
+            {canIgnore && ["uyusmazlik", "okunamadi", "yoksayildi"].includes(r.check_status) && (
+              <ReceiptIgnore id={r.id} customerId={customerId} ignored={r.check_status === "yoksayildi"} />
+            )}
             <div className="text-slate-500">{dateTime(r.created_at)}{r.uploader?.full_name ? ` · ${r.uploader.full_name}` : ""}</div>
           </div>
         );

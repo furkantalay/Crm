@@ -5,11 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTime, tl, todayIst } from "@/lib/format";
 import { receiptAccounts, receiptUrls } from "@/lib/receipts";
 import { RECEIPT_STATUS } from "@/components/ReceiptList";
+import ReceiptIgnore from "@/components/ReceiptIgnore";
 
 type Row = {
   id: number; kind: string; customer_id: number | null; ad_client_id: number | null; period: string | null;
   declared_amount: number | null; account_key: string | null; path: string; mime: string | null; created_at: string; check_status: string;
   check_result: Record<string, string | number | null> | null;
+  ignored_at: string | null; ignore_note: string | null; ignorer: { full_name: string } | null;
   uploader: { full_name: string } | null; customer: { full_name: string } | null; ad: { brand: string } | null;
   sale: { amount: number; payer_name: string | null; order_date: string } | null;
 };
@@ -18,6 +20,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const me = await requireRole(["admin", "yonetici", "analist"]);
   const sp = await searchParams;
   const admin = me.role === "admin";
+  const canIgnore = me.role === "admin" || me.role === "yonetici";
   const month = sp.ay || todayIst().slice(0, 7);
   const kind = admin ? sp.tur ?? "" : "satis";
   const supabase = await createClient();
@@ -25,7 +28,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const [y, m] = month.split("-").map(Number);
   const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01T00:00:00+03:00`;
   let q = supabase.from("payment_receipts")
-    .select("id, kind, customer_id, ad_client_id, period, declared_amount, account_key, path, mime, created_at, check_status, check_result, uploader:profiles(full_name), customer:customers(full_name), ad:ad_clients(brand), sale:sales(amount, payer_name, order_date)")
+    .select("id, kind, customer_id, ad_client_id, period, declared_amount, account_key, path, mime, created_at, check_status, check_result, ignored_at, ignore_note, uploader:profiles!payment_receipts_uploaded_by_fkey(full_name), ignorer:profiles!payment_receipts_ignored_by_fkey(full_name), customer:customers(full_name), ad:ad_clients(brand), sale:sales(amount, payer_name, order_date)")
     .gte("created_at", start).lt("created_at", next).order("created_at", { ascending: false }).limit(500);
   if (kind) q = q.eq("kind", kind);
   if (sp.durum) q = q.eq("check_status", sp.durum);
@@ -94,7 +97,9 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
                   <td>{expected != null ? tl(Number(expected)) : "-"}</td>
                   <td className={amountOff ? "font-semibold text-red-700" : ""}>{read != null ? tl(read) : "-"}</td>
                   <td>{c.tarih ? String(c.tarih) : "-"}</td>
-                  <td><span className={`pill ${sc}`}>{sl}</span>{r.check_status === "uyusmazlik" && c.ozet && <div className="mt-1 text-xs text-red-700">{String(c.ozet)}</div>}</td>
+                  <td><span className={`pill ${sc}`}>{sl}</span>{r.check_status === "uyusmazlik" && c.ozet && <div className="mt-1 text-xs text-red-700">{String(c.ozet)}</div>}
+                    {r.check_status === "yoksayildi" && <div className="mt-1 text-xs text-slate-500">{c.ozet && <div className="line-through">{String(c.ozet)}</div>}{r.ignorer?.full_name ?? ""}{r.ignored_at ? ` · ${dateTime(r.ignored_at)}` : ""}{r.ignore_note && <div className="italic">“{r.ignore_note}”</div>}</div>}
+                    {canIgnore && ["uyusmazlik", "okunamadi", "yoksayildi"].includes(r.check_status) && <div className="mt-1"><ReceiptIgnore id={r.id} customerId={r.customer_id} ignored={r.check_status === "yoksayildi"} /></div>}</td>
                   <td className="text-xs text-slate-500">{r.uploader?.full_name}<br />{dateTime(r.created_at)}</td>
                 </tr>
               );

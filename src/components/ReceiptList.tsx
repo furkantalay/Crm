@@ -6,6 +6,7 @@ export const RECEIPT_STATUS: Record<string, [string, string]> = {
   uygun: ["✓ Uygun", "bg-green-100 text-green-800"],
   uyusmazlik: ["⚠️ Uyuşmuyor", "bg-red-100 text-red-800"],
   okunamadi: ["Okunamadı", "bg-amber-100 text-amber-800"],
+  yoksayildi: ["✓ Yoksayıldı", "bg-slate-200 text-slate-700"],
 };
 
 /** Dekont listesi: dosya bağlantısı, yapay zekânın okuduğu tutar/gönderen ve kontrol sonucu. */

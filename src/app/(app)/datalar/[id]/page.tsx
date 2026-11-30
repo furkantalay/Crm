@@ -211,7 +211,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
           <div className="card">
             <h2 className="mb-3 text-lg font-semibold">🧾 Dekontlar</h2>
-            <ReceiptGallery rows={receipts} urls={rUrls} accounts={accounts} sales={(sales ?? []).map((s) => ({ id: s.id, label: `${date(s.order_date)} · ${tl(s.amount)}` }))} />
+            <ReceiptGallery rows={receipts} urls={rUrls} accounts={accounts} canIgnore={me.role === "admin" || me.role === "yonetici"} customerId={Number(id)} sales={(sales ?? []).map((s) => ({ id: s.id, label: `${date(s.order_date)} · ${tl(s.amount)}` }))} />
             <details className="mt-3 text-sm" open={!receipts.length}>
               <summary className="cursor-pointer font-medium text-blue-700">Dekont ekle</summary>
               <ActionForm action={addReceipt} submitLabel="Dekontu yükle" className="mt-2 space-y-2">

@@ -11,8 +11,9 @@ export type Receipt = {
   id: number; kind: string; sale_id: number | null; ad_client_id: number | null; period: string | null;
   declared_amount: number | null; account_key: string | null; path: string; file_name: string | null; mime: string | null; created_at: string;
   check_status: string; check_result: Record<string, unknown> | null; uploader: { full_name: string } | null;
+  ignored_at?: string | null; ignore_note?: string | null; ignorer?: { full_name: string } | null;
 };
-export const RECEIPT_COLS = "id, kind, sale_id, ad_client_id, period, declared_amount, account_key, path, file_name, mime, created_at, check_status, check_result, uploader:profiles(full_name)";
+export const RECEIPT_COLS = "id, kind, sale_id, ad_client_id, period, declared_amount, account_key, path, file_name, mime, created_at, check_status, check_result, ignored_at, ignore_note, uploader:profiles!payment_receipts_uploaded_by_fkey(full_name), ignorer:profiles!payment_receipts_ignored_by_fkey(full_name)";
 
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
 const MAX = 10 * 1024 * 1024;

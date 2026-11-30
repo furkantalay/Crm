@@ -152,9 +152,9 @@ begin
     end if;
     v_n := v_n + 1;
     continue when p_dry;
-    insert into customers (company_id, full_name, phone, phone_norm, email, city, sector, data_type_id,
+    insert into customers (company_id, full_name, phone, email, city, sector, data_type_id,
                            applied_at, extra, is_active, created_at)
-    values (p_company, coalesce(nullif(trim(v_name), ''), 'İsimsiz'), '90' || r.phone_norm, r.phone_norm,
+    values (p_company, coalesce(nullif(trim(v_name), ''), 'İsimsiz'), '90' || r.phone_norm,
             nullif(trim(coalesce(v_email, '')), ''), nullif(trim(coalesce(v_city, '')), ''), nullif(trim(coalesce(v_sector, '')), ''),
             v_type, v_at, jsonb_build_object('kaynak', 'excel_arsiv', 'excel_agent', v_agent, 'excel_basvuru', r.basvuru),
             true, now())

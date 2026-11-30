@@ -14,7 +14,7 @@ type Row = {
 };
 type Summary = { toplam: number; kaynak: Record<string, number>; yas: Record<string, number>; onceki: { ad: string; n: number }[] };
 
-const KAYNAK: Record<string, string> = { ayrilan: "Ayrılan satışçı", excel: "Excel arşivi", atanmamis: "Atanmamış" };
+const KAYNAK: Record<string, string> = { ayrilan: "Ayrılan satışçı", excel: "Excel arşivi", atanmamis: "Atanmamış (yeni gelenler)" };
 const PAGE = 100;
 
 export default async function PoolPage({ searchParams }: { searchParams: SP }) {

@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dateTime, num, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
-import { saveSpeed, setFunnelAuto, setReceivesLeads } from "./actions";
+import { saveSpeed, setAutoDistribute, setFunnelAuto, setReceivesLeads } from "./actions";
 
 type Speed = { user_id: string; full_name: string; assigned: number; touched: number; open_now: number; avg_min: number | null; median_min: number | null; within_seller_min: number; late: number };
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -29,6 +29,7 @@ export default async function DistributionPage() {
   const active = rows.filter((r) => r.receives_leads);
   const others = rows.filter((r) => !r.receives_leads);
   const auto = !!(co?.settings as Record<string, unknown> | null)?.funnel_auto_create;
+  const autoDist = (co?.settings as Record<string, unknown> | null)?.auto_distribute !== false;
   const anyOnline = active.some((r) => r.online);
   const totalW = active.reduce((a, r) => a + Number(r.weight), 0) || 1;
 
@@ -44,13 +45,28 @@ export default async function DistributionPage() {
         <div>
           <div className="font-semibold">{auto ? "✅ Otomatik data açma AÇIK" : "⏸ Otomatik data açma KAPALI"}</div>
           <div className="text-sm text-slate-600">
-            {auto ? "Formdan gelen yeni kişiler CRM'de data olarak açılıp dağıtılıyor." : "Gelen satırlar kaydediliyor ama CRM'de data açılmıyor. Eski CRM'den geçiş günü açılacak."}
+            {auto ? "Formdan gelen yeni kişiler CRM'de data olarak açılıyor." : "Gelen satırlar kaydediliyor ama CRM'de data açılmıyor. Eski CRM'den geçiş günü açılacak."}
             {" "}Son gelen satır: {lastRow?.first_seen_at ? dateTime(lastRow.first_seen_at) : "henüz yok (Google Sheet bağlantısı kurulmamış)"}
           </div>
         </div>
         {me.role === "admin" && (
           <ActionForm action={setFunnelAuto} resetOnSuccess={false} submitLabel={auto ? "Kapat" : "Aç"}>
             <input type="hidden" name="on" value={auto ? "0" : "1"} />
+          </ActionForm>
+        )}
+      </div>
+
+      <div className={`card flex flex-wrap items-center justify-between gap-3 border-l-4 ${autoDist ? "border-green-500" : "border-amber-500"}`}>
+        <div>
+          <div className="font-semibold">{autoDist ? "✅ Otomatik dağıtım AÇIK" : "⏸ Otomatik dağıtım KAPALI"}</div>
+          <div className="text-sm text-slate-600">
+            {autoDist ? "Yeni datalar aşağıdaki kurala göre satışçılara kendiliğinden atanıyor."
+              : <>Yeni datalar kimseye atanmıyor; <Link href="/havuz?kaynak=atanmamis" className="font-medium text-blue-700 hover:underline">Data havuzu → Atanmamış</Link> bölümünde bekliyor. Oradan seçip satışçılara dağıtın.</>}
+          </div>
+        </div>
+        {me.role === "admin" && (
+          <ActionForm action={setAutoDistribute} resetOnSuccess={false} submitLabel={autoDist ? "Kapat" : "Aç"}>
+            <input type="hidden" name="on" value={autoDist ? "0" : "1"} />
           </ActionForm>
         )}
       </div>

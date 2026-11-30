@@ -40,3 +40,14 @@ export async function saveSpeed(_: S, f: FormData): Promise<S> {
   revalidatePath("/dagitim");
   return { ok: "Kaydedildi." };
 }
+
+export async function setAutoDistribute(_: S, f: FormData): Promise<S> {
+  const me = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const { data: co } = await supabase.from("companies").select("settings").eq("id", me.company_id).single();
+  const settings = { ...(co?.settings ?? {}), auto_distribute: f.get("on") === "1" };
+  const { error } = await supabase.from("companies").update({ settings }).eq("id", me.company_id);
+  if (error) return { error: error.message };
+  revalidatePath("/dagitim"); revalidatePath("/havuz");
+  return { ok: f.get("on") === "1" ? "Otomatik dağıtım açıldı." : "Otomatik dağıtım kapatıldı; yeni datalar havuzda bekleyecek." };
+}

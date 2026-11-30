@@ -25,6 +25,7 @@ function Bar({ value, max, color }: { value: number; max: number; color: string 
 
 /** Satışçının prim kartı: kazanılan prim, sonraki kademe ve günlük hedef. */
 export default function PrimCard({ mine, next, name }: { mine: Mine; next: Next; name: string }) {
+  const nice = name ? name.toLocaleLowerCase("tr").replace(/^./, (c) => c.toLocaleUpperCase("tr")) : "";
   const month = n(mine.total);
   const earned = n(mine.monthly_commission) + n(mine.daily_commission);
   const today = n(mine.today_total);
@@ -45,7 +46,7 @@ export default function PrimCard({ mine, next, name }: { mine: Mine; next: Next;
       <div className="rounded-[14px] bg-gradient-to-br from-emerald-50 to-sky-50 p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-emerald-800">💰 {name}, bu ay kazandığın prim</div>
+            <div className="text-sm font-semibold text-emerald-800">💰 {nice}, bu ay kazandığın prim</div>
             <div className="text-4xl font-black text-emerald-700">{tl(earned)}</div>
             <div className="text-sm text-slate-600">Aylık satışın <b>{tl(month)}</b> · {n(mine.sale_count)} satış
               {n(mine.daily_bonus_days) > 0 && <> · <b>{n(mine.daily_bonus_days)}</b> gün günlük prim aldın 🏅</>}</div>

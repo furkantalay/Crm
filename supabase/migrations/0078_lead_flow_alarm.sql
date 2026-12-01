@@ -34,7 +34,7 @@ begin
   select p_company, p.id,
          case when a.sent_count > 0 then '🚨🚨 HÂLÂ ÇÖZÜLMEDİ (' || (a.sent_count + 1) || '. uyarı): ' else '🚨 ACİL: ' end || p_title,
          p_body || ' · Sorun ' || floor(extract(epoch from now() - a.since) / 60)::int || ' dakikadır sürüyor.', '/havuz?kaynak=atanmamis', 'gorev', true
-    from profiles p where p.company_id = p_company and p.is_active and p.role in ('admin', 'yonetici');
+    from profiles p where p.company_id = p_company and p.is_active and p.role in ('admin', 'yonetici', 'analist');
 end $$;
 
 create or replace function public.lead_flow_alarm_clear(p_company uuid, p_name text, p_msg text) returns void
@@ -45,7 +45,7 @@ begin
   if a.sent_count > 0 then
     insert into notifications (company_id, user_id, title, body, link, kind)
     select p_company, p.id, '✅ Düzeldi: ' || p_msg, 'Alarm ' || floor(extract(epoch from now() - a.since) / 60)::int || ' dakika sürdü.', '/havuz?kaynak=atanmamis', 'genel'
-      from profiles p where p.company_id = p_company and p.is_active and p.role in ('admin', 'yonetici');
+      from profiles p where p.company_id = p_company and p.is_active and p.role in ('admin', 'yonetici', 'analist');
   end if;
 end $$;
 

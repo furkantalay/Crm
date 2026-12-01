@@ -97,6 +97,10 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
 
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">Liste yüklenemedi: {error.message}</p>}
 
+      <p className="flex flex-wrap gap-3 text-xs text-slate-500">
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm border-l-4 border-emerald-500 bg-emerald-50 align-middle" />Bugün atanan / başvuran</span>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-amber-50 ring-1 ring-amber-200 align-middle" />Son 30 günde gelen, henüz aranmamış</span>
+      </p>
       <div className="card overflow-x-auto p-0">
         <table className="w-full">
           <thead className="bg-slate-50">
@@ -108,10 +112,15 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {(rows ?? []).map((r) => (
-              <tr key={r.id} className={r.is_priority ? "bg-amber-50" : "hover:bg-slate-50"}>
+            {(rows ?? []).map((r) => {
+              const istDay = (v?: string | null) => (v ? new Date(v).toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }) : "");
+              const todayIst = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+              const isToday = istDay(r.sort_at) === todayIst;
+              return (
+              <tr key={r.id} className={isToday ? "border-l-4 border-emerald-500 bg-emerald-50" : r.is_priority ? "bg-amber-50" : "hover:bg-slate-50"}>
                 {me.role !== "satisci" && <td className="td"><ScoreBadge score={r.ai_score} label={r.ai_label} /></td>}
-                <td className="td"><Link href={`/datalar/${r.id}`} className="font-medium text-blue-700 hover:underline">{r.full_name}</Link></td>
+                <td className="td"><Link href={`/datalar/${r.id}`} className="font-medium text-blue-700 hover:underline">{r.full_name}</Link>
+                  {isToday && <span className="ml-1 whitespace-nowrap rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">🆕 BUGÜN</span>}</td>
                 <td className="td whitespace-nowrap">{r.phone}</td>
                 <td className="td whitespace-nowrap">{dateTime(r.applied_at)}</td>
                 <td className="td"><span className="pill">{r.data_type ?? "-"}</span></td>
@@ -121,7 +130,8 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
                 <td className="td"><span className={`pill ${r.status_is_won ? "bg-green-100 text-green-800" : ""}`}>{r.status ?? "-"}</span></td>
                 <td className="td whitespace-nowrap">{dateTime(r.last_action_at)}</td>
               </tr>
-            ))}
+              );
+            })}
             {rows?.length === 0 && <tr><td className="td py-8 text-center text-slate-500" colSpan={10}>Kayıt bulunamadı.</td></tr>}
           </tbody>
         </table>

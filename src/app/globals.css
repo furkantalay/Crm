@@ -64,3 +64,4 @@ html.dark .bg-amber-100 { background-color: #78350f; }
 @media (max-width: 1023px) {
   input, select, textarea { font-size: 16px !important; }
 }
+html.dark .bg-emerald-50 { background-color: #052e24; }

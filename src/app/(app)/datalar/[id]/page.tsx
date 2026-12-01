@@ -12,7 +12,7 @@ import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
 import SalesCoach, { type CoachRow } from "@/components/SalesCoach";
 import PaymentProviderFields from "@/components/PaymentProviderFields";
-import { addInteraction, addInvoice, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
+import { renameCustomer, addInteraction, addInvoice, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
 import { addMeeting } from "../../toplantilar/actions";
@@ -60,6 +60,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <div>
           <Link href="/datalar" className="text-sm text-slate-500 hover:underline">← Datalar</Link>
           <h1 className="text-3xl font-bold">{c.full_name}</h1>
+          {me.role !== "analist" && (
+            <details className="mt-1 text-sm" open={/^\s*(İsimsiz|isimsiz|ana ?hat|anahat)/i.test(c.full_name ?? "")}>
+              <summary className="cursor-pointer text-slate-500 hover:underline">✏️ İsmi düzenle</summary>
+              <ActionForm action={renameCustomer} submitLabel="Kaydet" className="mt-2 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="customer_id" value={c.id} />
+                <input name="full_name" defaultValue={/^\s*(İsimsiz|isimsiz|ana ?hat|anahat)/i.test(c.full_name ?? "") ? "" : c.full_name ?? ""} placeholder="Ad Soyad" className="input w-56" required />
+              </ActionForm>
+            </details>
+          )}
           <p className="text-slate-600"><a href={`tel:${c.phone}`} className="font-medium text-blue-700 hover:underline">📞 {c.phone}</a>{raw?.email ? ` · ${raw.email}` : ""}{c.city ? ` · ${c.city}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2">

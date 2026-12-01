@@ -206,6 +206,16 @@ export async function aiSummarize(_: ActionState, form: FormData): Promise<Actio
   return { ok: "Özet güncellendi." };
 }
 
+export async function renameCustomer(_: ActionState, form: FormData): Promise<ActionState> {
+  await getMe();
+  const supabase = await createClient();
+  const id = Number(form.get("customer_id"));
+  const { error } = await supabase.rpc("customer_set_name", { p_id: id, p_name: str(form, "full_name") });
+  if (error) return { error: error.message };
+  revalidatePath(`/datalar/${id}`);
+  return { ok: "İsim güncellendi." };
+}
+
 const NO_AI_STATUS = /olumsuz|ilgilenmiyor|iptal|satış|satis/i;
 
 export async function voiceNote(_: ActionState, form: FormData): Promise<ActionState> {
@@ -227,12 +237,15 @@ export async function voiceNote(_: ActionState, form: FormData): Promise<ActionS
     next_followup_at: ok && ai.followup_at ? `${ai.followup_at}:00+03:00` : null,
   });
   if (error) return { error: "Kaydedilemedi: " + error.message };
+  // İsimsiz kayıtta sesli nottan ismi al ("adı Sezer Demir" gibi)
+  const { data: named } = await supabase.rpc("customer_name_from_text", { p_id: customerId, p_text: text });
   coachAfter(supabase, customerId);
   revalidatePath(`/datalar/${customerId}`);
   if (!ok) return { ok: "Not olduğu gibi kaydedildi (yapay zekâ şu an yanıt vermedi)." };
   const extra = [ai.status && `durum: ${ai.status}`, ai.followup_at && `geri arama: ${ai.followup_at.replace("T", " ")}`].filter(Boolean).join(" · ");
   const tip = typeof ai.next === "string" && ai.next.trim() ? ` 💡 Sonraki arama için: ${ai.next.trim()}` : "";
-  return { ok: `Kaydedildi${extra ? ` (${extra})` : ""}.${tip}` };
+  const nm = typeof named === "string" && named ? ` İsim "${named}" olarak güncellendi.` : "";
+  return { ok: `Kaydedildi${extra ? ` (${extra})` : ""}.${nm}${tip}` };
 }
 
 /** Görüşme notu kaydedildikten sonra, yanıtı bekletmeden "sonraki arama" koçluğunu hazırlar. */

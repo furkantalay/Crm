@@ -8,7 +8,7 @@ const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const AI_KEY = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim();
 const MODEL = Deno.env.get("TWIN_MODEL") ?? "claude-sonnet-5-5";
 const EL_KEY = (Deno.env.get("ELEVENLABS_API_KEY") ?? "").trim();
-const EL_VOICE = (Deno.env.get("ELEVENLABS_VOICE_ID") || "0t1hI1bi8zsL32ZxBYRj").trim(); // "Furkan Talay - Dijital İkiz" sesi (gizli değil)
+const EL_VOICE = (Deno.env.get("ELEVENLABS_VOICE_ID") || "1ecuvvF6r2p3mGA8gl0c").trim(); // "Furkan Talay - Pro" profesyonel klon (gizli değil); eski anlık klon: 0t1hI1bi8zsL32ZxBYRj
 const EL_MODEL = Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_v4";
 
 // Yazılı cevabı konuşma diline çevir: madde işaretleri, başlıklar, kalın yazı, linkler okunurken tuhaf duruyor.

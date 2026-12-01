@@ -206,6 +206,16 @@ export async function aiSummarize(_: ActionState, form: FormData): Promise<Actio
   return { ok: "Özet güncellendi." };
 }
 
+export async function saveInstagram(_: ActionState, form: FormData): Promise<ActionState> {
+  await getMe();
+  const supabase = await createClient();
+  const id = Number(form.get("customer_id"));
+  const { data, error } = await supabase.rpc("set_instagram", { p_kind: "customer", p_id: id, p_value: str(form, "instagram") ?? "" });
+  if (error) return { error: error.message };
+  revalidatePath(`/datalar/${id}`);
+  return { ok: data ? `Kaydedildi: @${data}` : "Instagram kaldırıldı." };
+}
+
 export async function renameCustomer(_: ActionState, form: FormData): Promise<ActionState> {
   await getMe();
   const supabase = await createClient();

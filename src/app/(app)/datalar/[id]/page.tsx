@@ -8,11 +8,12 @@ import ReceiptGallery from "@/components/ReceiptGallery";
 import { RECEIPT_COLS, receiptAccounts, receiptUrls, type Receipt } from "@/lib/receipts";
 import AccountSelect from "@/components/AccountSelect";
 import ActionForm from "@/components/ActionForm";
+import { igUrl } from "@/lib/instagram";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import VoiceNote from "@/components/VoiceNote";
 import SalesCoach, { type CoachRow } from "@/components/SalesCoach";
 import PaymentProviderFields from "@/components/PaymentProviderFields";
-import { renameCustomer, addInteraction, addInvoice, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
+import { saveInstagram, renameCustomer, addInteraction, addInvoice, addReceipt, addSale, aiSummarize, coachAsk, voiceNote, cancelPaymentLink, createPaymentLink, setActive, updateAssignment } from "./actions";
 import { addExpected } from "../../beklenen-satislar/actions";
 import { shareCustomer } from "../../mesajlar/actions";
 import { addMeeting } from "../../toplantilar/actions";
@@ -27,7 +28,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   const { data: related } = await supabase.rpc("customer_related_history", { p_customer: Number(id) });
   const [{ data: raw }, { data: history }, { data: sales }, { data: lookups }, { data: products }, { data: sellers }, { data: calls }, { data: links }, { data: myRooms }, { data: ai }, { data: coach }] = await Promise.all([
-    supabase.from("customers").select("email, extra, created_at").eq("id", id).single(),
+    supabase.from("customers").select("email, extra, created_at, instagram").eq("id", id).single(),
     supabase.from("interactions").select("id, note, channel, created_at, next_followup_at, user:profiles(full_name), status:lookups(label)")
       .eq("customer_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("v_sale_list").select("*").eq("customer_id", id).order("order_date", { ascending: false }),
@@ -83,6 +84,20 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             </details>
           )}
           <p className="text-slate-600"><a href={`tel:${c.phone}`} className="font-medium text-blue-700 hover:underline">📞 {c.phone}</a>{raw?.email ? ` · ${raw.email}` : ""}{c.city ? ` · ${c.city}` : ""}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+            {raw?.instagram
+              ? <a href={igUrl(raw.instagram)} target="_blank" rel="noreferrer" className="rounded-full bg-pink-50 px-2 py-0.5 font-medium text-pink-700 hover:underline">📸 @{raw.instagram}</a>
+              : <span className="text-slate-400">📸 Instagram yok</span>}
+            {me.role !== "analist" && (
+              <details className="inline-block">
+                <summary className="cursor-pointer text-slate-500 hover:underline">{raw?.instagram ? "değiştir" : "ekle"}</summary>
+                <ActionForm action={saveInstagram} submitLabel="Kaydet" resetOnSuccess={false} className="mt-1 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="customer_id" value={c.id} />
+                  <input name="instagram" defaultValue={raw?.instagram ?? ""} placeholder="@kullanici ya da instagram linki" className="input w-64" />
+                </ActionForm>
+              </details>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <span className="pill">{c.data_type ?? "-"}</span>

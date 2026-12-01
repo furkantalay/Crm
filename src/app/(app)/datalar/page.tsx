@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { igUrl } from "@/lib/instagram";
 import { ScoreBadge } from "@/components/ScoreBadge";
 import { getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -121,6 +122,7 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
               <tr key={r.id} className={isToday ? "border-l-4 border-emerald-500 bg-emerald-50" : r.is_priority ? "bg-amber-50" : "hover:bg-slate-50"}>
                 {me.role !== "satisci" && <td className="td"><ScoreBadge score={r.ai_score} label={r.ai_label} /></td>}
                 <td className="td"><Link href={`/datalar/${r.id}`} className="font-medium text-blue-700 hover:underline">{r.full_name}</Link>
+                  {r.instagram && <a href={igUrl(r.instagram)} target="_blank" rel="noreferrer" title={`@${r.instagram}`} className="ml-1 text-xs text-pink-600 hover:underline">📸</a>}
                   {isToday && <span className="ml-1 whitespace-nowrap rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">🆕 BUGÜN · ARANMADI</span>}</td>
                 <td className="td whitespace-nowrap">{r.phone}</td>
                 <td className="td whitespace-nowrap">{dateTime(r.applied_at)}</td>

@@ -9,6 +9,8 @@ import { uploadReceipt } from "@/lib/receipts";
 type S = { ok?: string; error?: string } | null;
 const ALLOWED = ["admin", "yonetici", "dataci"];
 
+import { igHandle } from "@/lib/instagram";
+
 function fields(f: FormData) {
   return {
     brand: formStr(f, "brand") ?? "-",
@@ -17,6 +19,7 @@ function fields(f: FormData) {
     status: formStr(f, "status") ?? "devam",
     ended_at: formStr(f, "ended_at"),
     notes: formStr(f, "notes"),
+    instagram: igHandle(formStr(f, "instagram")),
     payment_day: (() => { const d = formNum(f, "payment_day"); return d && d >= 1 && d <= 31 ? Math.round(d) : null; })(),
   };
 }

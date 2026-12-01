@@ -1,0 +1,7 @@
+-- Instagram kullanıcı adları (canlıya uygulandı)
+--  * ig_handle(text): "@x", "instagram.com/x?igsh=..", "X" -> "x"; e-posta/isim/geçersiz değerler null.
+--  * customers.instagram, ad_clients.instagram kolonları; v_customer_list'e instagram eklendi.
+--  * Otomatik doldurma: funnel satırının C sütunu (trg_customer_ig_from_funnel) ve notta @kullanici / instagram linki (trg_customer_ig_from_note).
+--  * set_instagram(kind, id, value): elle düzenleme (satışçı kendi datasında; reklam müşterisinde admin/yönetici).
+--  * Geriye dönük: funnel satırlarından telefon eşleşmesiyle ve notlardan dolduruldu.
+-- Tam fonksiyon tanımları canlı veritabanında.

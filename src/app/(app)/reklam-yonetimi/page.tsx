@@ -3,13 +3,14 @@ import { requirePerm, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { num, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
+import { igUrl } from "@/lib/instagram";
 import { addAdClient, addAdReceipt, deactivateAdClient, updateAdClient } from "./actions";
 import ReceiptGallery from "@/components/ReceiptGallery";
 import { RECEIPT_COLS, receiptAccounts, receiptUrls, type Receipt, type ReceiptAccount } from "@/lib/receipts";
 import AccountSelect from "@/components/AccountSelect";
 
 type SP = Promise<Record<string, string | undefined>>;
-type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean; payment_day: number | null };
+type Ad = { id: number; brand: string; started_at: string | null; monthly_fee: number; status: string; ended_at: string | null; notes: string | null; is_admin_private: boolean; payment_day: number | null; instagram: string | null };
 const STATUS: Record<string, string> = { devam: "Devam Ediyor", durdu: "Durduruldu", bitti: "Sonlandırıldı" };
 
 function AdTable({ rows, canDeactivate, receipts, urls, accounts }: { rows: Ad[]; canDeactivate: boolean; receipts: Receipt[]; urls: Record<string, string>; accounts: ReceiptAccount[] }) {
@@ -20,8 +21,10 @@ function AdTable({ rows, canDeactivate, receipts, urls, accounts }: { rows: Ad[]
         <div key={a.id} className="card p-3">
           <ActionForm action={updateAdClient} submitLabel="Güncelle" resetOnSuccess={false} className="space-y-2">
             <input type="hidden" name="id" value={a.id} />
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
-              <div className="col-span-2 md:col-span-1"><label className="label">Marka</label><input name="brand" defaultValue={a.brand} className="input" /></div>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-8">
+              <div className="col-span-2 md:col-span-1"><label className="label">Marka</label><input name="brand" defaultValue={a.brand} className="input" />
+                {a.instagram && <a href={igUrl(a.instagram)} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-pink-700 hover:underline">📸 @{a.instagram}</a>}</div>
+              <div><label className="label">Instagram</label><input name="instagram" defaultValue={a.instagram ?? ""} placeholder="@kullanici ya da link" className="input" /></div>
               <div><label className="label">Başlangıç</label><input type="date" name="started_at" defaultValue={a.started_at ?? ""} className="input" /></div>
               <div><label className="label">Aylık ödeme (₺)</label><input name="monthly_fee" defaultValue={a.monthly_fee} inputMode="decimal" className="input" /></div>
               <div><label className="label">Ödeme günü (ayın)</label><input type="number" min={1} max={31} name="payment_day" defaultValue={a.payment_day ?? ""} className="input" /></div>
@@ -101,8 +104,9 @@ export default async function AdsPage({ searchParams }: { searchParams: SP }) {
       <div className="card">
         <h2 className="mb-3 text-lg font-semibold">Yeni Kayıt</h2>
         <ActionForm action={addAdClient} submitLabel="Ekle" className="space-y-2">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-8">
             <div className="col-span-2 md:col-span-1"><label className="label">Marka</label><input name="brand" className="input" required /></div>
+            <div><label className="label">Instagram</label><input name="instagram" placeholder="@kullanici ya da link" className="input" /></div>
             <div><label className="label">Başlangıç</label><input type="date" name="started_at" className="input" /></div>
             <div><label className="label">Aylık ödeme (₺)</label><input name="monthly_fee" inputMode="decimal" className="input" /></div>
             <div><label className="label">Ödeme günü (ayın)</label><input type="number" min={1} max={31} name="payment_day" placeholder="Başlangıç günü" className="input" /></div>

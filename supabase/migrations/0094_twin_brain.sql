@@ -1,0 +1,4 @@
+-- Dijital ikiz beyni (canlıya uygulandı): twin şeması
+--  twin.sources (kitap/youtube/telegram/egitim...), twin.chunks (Türkçe tam metin aramalı parçalar),
+--  twin.conversations (test soruları, puan ve geri bildirim), public.twin_search(q, limit) (yalnız sunucu tarafı).
+-- Veri aktarımı: Supabase pg_net, CRM'deki /api/twin-data/<ad> adresinden gizli başlıkla JSON çeker.

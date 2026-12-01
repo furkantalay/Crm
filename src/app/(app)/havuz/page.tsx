@@ -93,6 +93,10 @@ export default async function PoolPage({ searchParams }: { searchParams: SP }) {
           <div className="flex items-end gap-2">
             <div><label className="label">Filtreye uyan ilk (en çok 2.000)</label><input name="count" inputMode="numeric" placeholder="ör. 200" className="input w-40" /></div>
           </div>
+          <div className="rounded-lg bg-amber-50 p-3">
+            <p className="mb-2 text-slate-700">👤 &ldquo;Daha önce: …&rdquo; yazanlar daha önce o satışçıyla görüşmüş (aynı numara başka kayıtta onda ya da kartına o not yazmış). Seçip tek tıkla ona geri verebilirsiniz; satışçı seçmeniz gerekmez.</p>
+            <button type="submit" name="mode" value="prev" className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">👤 Seçilenleri daha önce görüşene ver</button>
+          </div>
         </div>
 
         <div className="card overflow-x-auto">

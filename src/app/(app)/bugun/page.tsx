@@ -71,9 +71,9 @@ export default async function TodayPage({ searchParams }: { searchParams: SP }) 
             <ul className="divide-y divide-slate-100">
               {list.map((i) => (
                 <li key={`${g.kind}-${i.customer_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-                  <ScoreBadge score={ai.get(i.customer_id)?.score} label={ai.get(i.customer_id)?.label} />
+                  {me.role !== "satisci" && <ScoreBadge score={ai.get(i.customer_id)?.score} label={ai.get(i.customer_id)?.label} />}
                   <Link href={`/datalar/${i.customer_id}`} className="font-medium text-blue-700 hover:underline">{i.customer_name}</Link>
-                  {ai.get(i.customer_id)?.next_step && <span className="text-xs text-violet-700">💡 {ai.get(i.customer_id)?.next_step}</span>}
+                  {ai.get(i.customer_id)?.next_step && (me.role !== "satisci" || !/(ihtimal|soğuk|olasılı|düşük|zayıf|puan)/i.test(ai.get(i.customer_id)?.next_step ?? "")) && <span className="text-xs text-violet-700">💡 {ai.get(i.customer_id)?.next_step}</span>}
                   <a href={`tel:${i.phone}`} className="rounded-md bg-green-50 px-2 py-0.5 text-sm font-medium text-green-800 hover:bg-green-100">📞 {i.phone}</a>
                   {i.amount != null && <span className="text-sm font-semibold">{tl(i.amount)}</span>}
                   {i.detail && <span className="text-sm text-slate-600">{i.detail}</span>}

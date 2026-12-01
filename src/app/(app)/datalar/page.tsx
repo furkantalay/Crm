@@ -81,7 +81,7 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
         <div><label className="label">Başvuru bitiş</label><input type="date" name="bit" defaultValue={sp.bit} className="input" /></div>
         <div><label className="label">Sırala</label>
           <select name="sirala" defaultValue={sp.sirala ?? ""} className="input">
-            <option value="">En son gelen (atanma)</option><option value="basvuru">Başvuru tarihi</option><option value="islem">Son işlem</option><option value="puan">🤖 Yapay zekâ puanı</option></select></div>
+            <option value="">En son gelen (atanma)</option><option value="basvuru">Başvuru tarihi</option><option value="islem">Son işlem</option>{me.role !== "satisci" && <option value="puan">🤖 Yapay zekâ puanı</option>}</select></div>
         <div className="flex items-end gap-2">
           <button className="btn flex-1">Filtrele</button>
           <Link href="/datalar" className="btn-light">Temizle</Link>
@@ -101,7 +101,7 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
         <table className="w-full">
           <thead className="bg-slate-50">
             <tr>
-              <th className="th">Puan</th><th className="th">İsim</th><th className="th">Telefon</th><th className="th">Başvuru</th>
+              {me.role !== "satisci" && <th className="th">Puan</th>}<th className="th">İsim</th><th className="th">Telefon</th><th className="th">Başvuru</th>
               <th className="th">Data Tipi</th><th className="th">Sektör</th>
               {isStaff(me.role) && <th className="th">Satışçı</th>}
               <th className="th">Görüşme Notu</th><th className="th">Durum</th><th className="th">Son İşlem</th>
@@ -110,7 +110,7 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
           <tbody className="divide-y divide-slate-100">
             {(rows ?? []).map((r) => (
               <tr key={r.id} className={r.is_priority ? "bg-amber-50" : "hover:bg-slate-50"}>
-                <td className="td"><ScoreBadge score={r.ai_score} label={r.ai_label} /></td>
+                {me.role !== "satisci" && <td className="td"><ScoreBadge score={r.ai_score} label={r.ai_label} /></td>}
                 <td className="td"><Link href={`/datalar/${r.id}`} className="font-medium text-blue-700 hover:underline">{r.full_name}</Link></td>
                 <td className="td whitespace-nowrap">{r.phone}</td>
                 <td className="td whitespace-nowrap">{dateTime(r.applied_at)}</td>

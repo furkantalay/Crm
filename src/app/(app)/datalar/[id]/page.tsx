@@ -74,14 +74,14 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           <div className="space-y-1 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">🤖 Yapay zekâ</h2>
-              <ScoreBadge score={ai?.score} label={ai?.label} big />
-              {ai?.grp && <span className="pill">{ai.grp}</span>}
+              {me.role !== "satisci" && <ScoreBadge score={ai?.score} label={ai?.label} big />}
+              {me.role !== "satisci" && ai?.grp && <span className="pill">{ai.grp}</span>}
             </div>
             {ai ? (
               <>
-                {ai.summary && <p className="text-slate-800">{ai.summary}</p>}
-                {ai.reason && <p className="text-slate-600">{ai.reason}</p>}
-                {ai.next_step && <p><span className="font-medium">Sonraki adım:</span> {ai.next_step}</p>}
+                {ai.summary && (me.role !== "satisci" || !/(ihtimal|soğuk|olasılı|puan)/i.test(ai.summary)) && <p className="text-slate-800">{ai.summary}</p>}
+                {me.role !== "satisci" && ai.reason && <p className="text-slate-600">{ai.reason}</p>}
+                {ai.next_step && (me.role !== "satisci" || !/(ihtimal|soğuk|olasılı|düşük|zayıf|puan)/i.test(ai.next_step)) && <p><span className="font-medium">Sonraki adım:</span> {ai.next_step}</p>}
                 <p className="text-xs text-slate-400">Güncelleme: {dateTime(ai.summarized_at ?? ai.scored_at)} · Yapay zekâ önerisidir, son karar sizin.</p>
               </>
             ) : <p className="text-slate-500">Henüz puanlanmadı. Aramadan önce özet almak için butona basın.</p>}

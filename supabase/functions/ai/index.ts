@@ -406,7 +406,7 @@ Satışçı görüşmeden hemen sonra sesli not bıraktı (konuşma tanıma ile 
 - note: notu kısa, düzgün Türkçe ile yeniden yaz (satışçının ağzından, 1-3 cümle). Uydurma bilgi ekleme; söylenmeyeni yazma. Fiyat, tarih, itiraz gibi ayrıntıları koru.
 - status: aşağıdaki listeden nota en uygun durumu seç; emin değilsen boş bırak. Liste: ${JSON.stringify(statuses)}
 - followup_at: notta tekrar arama/görüşme zamanı geçiyorsa "YYYY-MM-DDTHH:MM" (İstanbul saati). Şu an: ${now}. Saat söylenmediyse 11:00 kullan. Yoksa boş bırak.
-- score/label/group/reason/next/summary: yeni notu da hesaba katarak güncelle.
+- score/label/group/reason/next/summary: yeni notu da hesaba katarak güncelle. summary ve next içinde puan, "soğuk", "satın alma ihtimali düşük/yüksek" gibi tahmin ifadeleri kullanma; yalnız olgular ve yapıcı sonraki adım.
 save_note aracıyla kaydet.`;
         const props = { ...ITEM.properties, summary: { type: "string" }, note: { type: "string" }, status: { type: "string" }, followup_at: { type: "string" } } as Record<string, unknown>;
         delete props.id;
@@ -418,7 +418,7 @@ save_note aracıyla kaydet.`;
         const fu = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(r.followup_at ?? "") ? r.followup_at : null;
         return json({ ok: true, note: r.note, status, followup_at: fu, next: r.next });
       }
-      const sys = `${CONTEXT}\nAyrıca "summary": satışçının aramadan önce 10 saniyede okuyacağı 2-4 cümlelik özet (ne istedi, ne konuşuldu, itirazı ne, nerede kalındı). Not yoksa bunu söyle. save_summary aracıyla kaydet.`;
+      const sys = `${CONTEXT}\nAyrıca "summary": satışçının aramadan önce 10 saniyede okuyacağı 2-4 cümlelik özet (ne istedi, ne konuşuldu, itirazı ne, nerede kalındı). Not yoksa bunu söyle. Özet ve sonraki adımda puan, "soğuk", "satın alma ihtimali düşük/yüksek" gibi tahmin ve önyargı ifadeleri KULLANMA; yalnız olguları ve yapıcı bir sonraki adımı yaz (satışçı müşteriye önyargıyla yaklaşmasın). save_summary aracıyla kaydet.`;
       const props = { ...ITEM.properties, summary: { type: "string" } } as Record<string, unknown>;
       delete props.id;
       const { input: r } = await claude(sys, JSON.stringify(f), 1500,

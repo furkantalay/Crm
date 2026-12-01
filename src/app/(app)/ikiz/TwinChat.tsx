@@ -28,14 +28,25 @@ export default function TwinChat() {
   const [speaking, setSpeaking] = useState<number | null>(null);
   async function speak(i: number) {
     setErr(""); setSpeaking(i);
-    const { data, error } = await createClient().functions.invoke("twin", { body: { action: "speak", text: msgs[i].content } });
-    setSpeaking(null);
-    if (error || !(data instanceof Blob)) {
-      let m = "Ses üretilemedi.";
-      try { const b = await (error as { context?: Response })?.context?.json(); if (b?.error) m = b.error; } catch {}
-      setErr(m); return;
+    try {
+      const sb = createClient();
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/twin`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session?.access_token ?? ""}` },
+        body: JSON.stringify({ action: "speak", text: msgs[i].content }),
+      });
+      if (!r.ok || !(r.headers.get("content-type") ?? "").includes("audio")) {
+        const b = await r.json().catch(() => null);
+        setErr(b?.error ?? `Ses üretilemedi (${r.status}).`); return;
+      }
+      const blob = await r.blob();
+      await new Audio(URL.createObjectURL(blob)).play();
+    } catch (e) {
+      setErr("Ses çalınamadı: " + String(e).slice(0, 120));
+    } finally {
+      setSpeaking(null);
     }
-    new Audio(URL.createObjectURL(data)).play();
   }
 
   async function rate(i: number, rating: number, fb?: string) {

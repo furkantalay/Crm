@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       const tr = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_VOICE}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: { "xi-api-key": EL_KEY, "content-type": "application/json", accept: "audio/mpeg" },
-        body: JSON.stringify({ text, model_id: EL_MODEL, voice_settings: { stability: 0.5, similarity_boost: 0.85, style: 0.2, use_speaker_boost: true } }),
+        body: JSON.stringify({ text, model_id: EL_MODEL, voice_settings: { stability: 0.6, similarity_boost: 0.85, style: 0, use_speaker_boost: true, speed: 1.0 } }),
       });
       if (!tr.ok) return json({ error: `Ses üretilemedi (${tr.status}): ${(await tr.text()).slice(0, 200)}` }, 502);
       return new Response(tr.body, { headers: { ...cors, "content-type": "audio/mpeg" } });

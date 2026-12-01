@@ -31,9 +31,9 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
     const term = sp.q.replace(/[,()*%]/g, " ").trim();
     if (term) q = q.or(`full_name.ilike.*${term}*,phone.ilike.*${term}*,last_note.ilike.*${term}*`);
   }
-  const sort = sp.sirala === "islem" ? "last_action_at" : sp.sirala === "puan" ? "ai_score" : "applied_at";
-  if (sp.sirala !== "puan") q = q.order("is_priority", { ascending: false });
-  q = q.order(sort, { ascending: false, nullsFirst: false })
+  // varsayılan: en son atanan / başvuran en üstte
+  const sort = sp.sirala === "islem" ? "last_action_at" : sp.sirala === "puan" ? "ai_score" : sp.sirala === "basvuru" ? "applied_at" : "sort_at";
+  q = q.order(sort, { ascending: false, nullsFirst: false }).order("id", { ascending: false })
        .range((page - 1) * PAGE, page * PAGE - 1);
   const { data: rows, count, error } = await q;
 
@@ -81,7 +81,7 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
         <div><label className="label">Başvuru bitiş</label><input type="date" name="bit" defaultValue={sp.bit} className="input" /></div>
         <div><label className="label">Sırala</label>
           <select name="sirala" defaultValue={sp.sirala ?? ""} className="input">
-            <option value="">Başvuru tarihi</option><option value="islem">Son işlem</option><option value="puan">🤖 Yapay zekâ puanı</option></select></div>
+            <option value="">En son gelen (atanma)</option><option value="basvuru">Başvuru tarihi</option><option value="islem">Son işlem</option><option value="puan">🤖 Yapay zekâ puanı</option></select></div>
         <div className="flex items-end gap-2">
           <button className="btn flex-1">Filtrele</button>
           <Link href="/datalar" className="btn-light">Temizle</Link>

@@ -22,7 +22,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic = path.startsWith("/giris");
   // Şifre belirleme sayfası giriş durumundan bağımsız açılır
-  if (path.startsWith("/api/twin-data/")) return NextResponse.next({ request }); // kendi gizli anahtarıyla korunur
+  if (path.startsWith("/api/twin-data/") || path.startsWith("/api/twin-yt")) return NextResponse.next({ request }); // kendi gizli anahtarıyla korunur
   if (path.startsWith("/sifre-belirle") || path === "/manifest.webmanifest" || path === "/sw.js") return response;
 
   if (!user && !isPublic) {

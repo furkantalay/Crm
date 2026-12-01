@@ -61,7 +61,12 @@ class Api(private val prefs: Prefs) {
         val rt = prefs.refreshToken ?: throw ApiException("Giriş yapılmamış", 401)
         if (prefs.accessToken != null && System.currentTimeMillis() < prefs.expiresAt - 120_000) return prefs.accessToken!!
         val (c, t) = request("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", rt).toString())
-        if (c !in 200..299) throw ApiException("Oturum süresi doldu, tekrar giriş yapın.", 401)
+        if (c in 400..499) {
+            // Oturum sunucuda kapanmış: eski anahtarı sil ki uygulama giriş ekranını göstersin
+            prefs.accessToken = null; prefs.refreshToken = null; prefs.expiresAt = 0
+            throw ApiException("Oturum kapandı, tekrar giriş yapın.", 401)
+        }
+        if (c !in 200..299) throw ApiException("Sunucuya ulaşılamadı, tekrar denenecek.", c)
         saveSession(JSONObject(t))
         return prefs.accessToken!!
     }

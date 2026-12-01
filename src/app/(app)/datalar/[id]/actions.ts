@@ -206,6 +206,8 @@ export async function aiSummarize(_: ActionState, form: FormData): Promise<Actio
   return { ok: "Özet güncellendi." };
 }
 
+const NO_AI_STATUS = /olumsuz|ilgilenmiyor|iptal|satış|satis/i;
+
 export async function voiceNote(_: ActionState, form: FormData): Promise<ActionState> {
   const me = await getMe();
   const supabase = await createClient();
@@ -214,10 +216,11 @@ export async function voiceNote(_: ActionState, form: FormData): Promise<ActionS
   if (!text) return { error: "Önce konuşun ya da yazın." };
   const { data: statuses } = await supabase.from("lookups").select("id, label").eq("category", "contact_status").eq("is_active", true);
   const { data: ai, error: aiErr } = await supabase.functions.invoke("ai", {
-    body: { action: "note", customer_id: customerId, text, statuses: (statuses ?? []).map((s) => ({ label: s.label })) },
+    // Yapay zekâ olumsuz/satış durumu seçemez; bunları yalnız satışçı elle seçer.
+    body: { action: "note", customer_id: customerId, text, statuses: (statuses ?? []).filter((s) => !NO_AI_STATUS.test(s.label)).map((s) => ({ label: s.label })) },
   });
   const ok = !aiErr && ai?.ok;
-  const statusId = ok && ai.status ? (statuses ?? []).find((s) => s.label === ai.status)?.id ?? null : null;
+  const statusId = ok && ai.status && !NO_AI_STATUS.test(ai.status) ? (statuses ?? []).find((s) => s.label === ai.status)?.id ?? null : null;
   const { error } = await supabase.from("interactions").insert({
     company_id: me.company_id, customer_id: customerId, user_id: me.id,
     note: ok ? `🎙 ${ai.note}` : `🎙 ${text}`, status_id: statusId, channel: "Telefon",
@@ -228,7 +231,8 @@ export async function voiceNote(_: ActionState, form: FormData): Promise<ActionS
   revalidatePath(`/datalar/${customerId}`);
   if (!ok) return { ok: "Not olduğu gibi kaydedildi (yapay zekâ şu an yanıt vermedi)." };
   const extra = [ai.status && `durum: ${ai.status}`, ai.followup_at && `geri arama: ${ai.followup_at.replace("T", " ")}`].filter(Boolean).join(" · ");
-  return { ok: `Kaydedildi${extra ? ` (${extra})` : ""}.` };
+  const tip = typeof ai.next === "string" && ai.next.trim() ? ` 💡 Sonraki arama için: ${ai.next.trim()}` : "";
+  return { ok: `Kaydedildi${extra ? ` (${extra})` : ""}.${tip}` };
 }
 
 /** Görüşme notu kaydedildikten sonra, yanıtı bekletmeden "sonraki arama" koçluğunu hazırlar. */

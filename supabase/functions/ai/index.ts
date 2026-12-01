@@ -399,12 +399,13 @@ Görevin bu metni ayrı ayrı yapılacak işlere bölmek ve save_tasks aracıyla
       if (action === "note") {
         const text = String(body.text ?? "").slice(0, 4000).trim();
         if (!text) return json({ error: "Not boş." }, 400);
-        const statuses = ((body.statuses ?? []) as { label: string }[]).map((x) => x.label).filter(Boolean);
+        const statuses = ((body.statuses ?? []) as { label: string }[]).map((x) => x.label).filter((l) => l && !/olumsuz|ilgilenmiyor|iptal|satış|satis/i.test(l));
         const now = new Date().toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
         const sys = `${CONTEXT}
 Satışçı görüşmeden hemen sonra sesli not bıraktı (konuşma tanıma ile yazıya döküldü, yazım hataları olabilir). Görevin:
 - note: notu kısa, düzgün Türkçe ile yeniden yaz (satışçının ağzından, 1-3 cümle). Uydurma bilgi ekleme; söylenmeyeni yazma. Fiyat, tarih, itiraz gibi ayrıntıları koru.
-- status: aşağıdaki listeden nota en uygun durumu seç; emin değilsen boş bırak. Liste: ${JSON.stringify(statuses)}
+- status: aşağıdaki listeden nota en uygun durumu seç; emin değilsen boş bırak. Asla olumsuz/ilgilenmiyor gibi bir durum seçme ve uydurma; müşteri tereddütlü olsa bile "Arandı" ya da boş bırak. Liste: ${JSON.stringify(statuses)}
+- next: satışçıya bir sonraki arama için tek cümlelik somut tavsiye (itirazı nasıl karşılamalı, neyi vurgulamalı). Olumsuz yorum ya da tahmin yazma.
 - followup_at: notta tekrar arama/görüşme zamanı geçiyorsa "YYYY-MM-DDTHH:MM" (İstanbul saati). Şu an: ${now}. Saat söylenmediyse 11:00 kullan. Yoksa boş bırak.
 - score/label/group/reason/next/summary: yeni notu da hesaba katarak güncelle. summary ve next içinde puan, "soğuk", "satın alma ihtimali düşük/yüksek" gibi tahmin ifadeleri kullanma; yalnız olgular ve yapıcı sonraki adım.
 save_note aracıyla kaydet.`;

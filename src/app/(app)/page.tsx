@@ -39,7 +39,14 @@ export default async function PanelPage() {
     (!a.started_at || a.started_at <= today) && (!a.ended_at || a.ended_at >= monthStart));
   const adPublic = adRows.filter((a) => !a.is_admin_private);
   const adPrivate = adRows.filter((a) => a.is_admin_private);
-  const adSum = adPublic.reduce((s, r) => s + Number(r.monthly_fee), 0);
+  const adContract = adPublic.reduce((s, r) => s + Number(r.monthly_fee), 0);
+  // Bu ay gerçekten tahsil edilen reklam yönetimi: bu ay yüklenen reklam dekontları (yoksayılanlar hariç)
+  const { data: adRcp } = me.role === "admin"
+    ? await supabase.from("payment_receipts").select("declared_amount, check_status")
+        .eq("kind", "reklam").gte("created_at", `${monthStart}T00:00:00+03:00`).or("check_status.is.null,check_status.neq.yoksayildi")
+    : { data: [] as { declared_amount: number; check_status: string }[] };
+  const adSum = (adRcp ?? []).reduce((s, r) => s + Number(r.declared_amount ?? 0), 0);
+  const adIssues = (adRcp ?? []).filter((r) => r.check_status !== "uygun").length;
   const adPrivSum = adPrivate.reduce((s, r) => s + Number(r.monthly_fee), 0);
   const sellers = (summary.data ?? []).filter((s) => isStaff(me.role) || s.seller_id === me.id)
     .filter((s) => s.seller_id === me.id || Number(s.active_data) > 0 || Number(s.month_sales) > 0); // verisi olmayanlar listelenmez
@@ -66,7 +73,7 @@ export default async function PanelPage() {
         <Stat label="Bu Ay Satış" value={num(salesCount)} />
         <Stat label="Bu Ay Satış Cirosu" value={tl(salesSum)} />
         {seeNet && <Stat label="Bu Ay Bize Kalan" value={tl(netSum)} sub={salesSum ? `Kesinti: ${tl(salesSum - netSum)}` : undefined} />}
-        {me.role === "admin" && <Stat label="Bu Ay Reklam Yönetimi" value={tl(adSum)} sub={`${adPublic.length} kayıt`} />}
+        {me.role === "admin" && <Stat label="Bu Ay Reklam Yönetimi" value={tl(adSum)} sub={`${(adRcp ?? []).length} dekont${adIssues ? ` · ${adIssues} kontrol bekliyor` : ""}${adContract ? ` · sözleşme ${tl(adContract)}` : ""}`} />}
         {me.role === "admin" && (
           <Stat label="Bize Kalan + Reklam" value={tl(netSum + adSum)} sub={`Brüt satış + reklam: ${tl(salesSum + adSum)}`} />
         )}

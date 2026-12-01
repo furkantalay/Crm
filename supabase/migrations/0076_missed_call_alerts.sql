@@ -71,3 +71,6 @@ language sql stable security definer set search_path = public as $$
   from f;
 $$;
 grant execute on function public.missed_call_stats(uuid, date, date) to authenticated;
+
+-- send_daily_summaries(): rapora "📞 Cevapsız arama: X · ⚡ 10 dk içinde · ⏳ geç · ❌ dönülmeyen" satırı eklendi (canlıda replace ile).
+-- Selen artık SELEN (0ffe323f) hesabını kullanıyor: grup üyelikleri ve reklam ödemesi bildirimi bu hesaba taşındı.

@@ -25,13 +25,37 @@ function initialData(html: string, key: string) {
   return null;
 }
 
+function textOf(t: unknown): string {
+  if (!t || typeof t !== "object") return typeof t === "string" ? t : "";
+  const o = t as Record<string, unknown>;
+  if (typeof o.simpleText === "string") return o.simpleText;
+  if (typeof o.content === "string") return o.content;
+  if (Array.isArray(o.runs)) return o.runs.map((r: { text?: string }) => r.text ?? "").join("");
+  return "";
+}
+
 async function playlist(list: string) {
-  const html = await (await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(list)}`, { headers: H })).text();
+  const html = await (await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(list)}&hl=tr`, { headers: H })).text();
+  const data = initialData(html, "ytInitialData");
   const out: { id: string; title: string }[] = [];
   const seen = new Set<string>();
-  const re = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})".*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) { if (!seen.has(m[1])) { seen.add(m[1]); out.push({ id: m[1], title: JSON.parse(`"${m[2]}"`) }); } }
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== "object") return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const o = n as Record<string, unknown>;
+    const pv = o.playlistVideoRenderer as Record<string, unknown> | undefined;
+    if (pv && typeof pv.videoId === "string" && !seen.has(pv.videoId)) { seen.add(pv.videoId); out.push({ id: pv.videoId, title: textOf(pv.title) }); }
+    const lv = o.lockupViewModel as Record<string, unknown> | undefined;
+    if (lv && typeof lv.contentId === "string" && lv.contentType === "LOCKUP_CONTENT_TYPE_VIDEO" && !seen.has(lv.contentId)) {
+      const md = (lv.metadata as Record<string, Record<string, unknown>> | undefined)?.lockupMetadataViewModel;
+      seen.add(lv.contentId); out.push({ id: lv.contentId, title: textOf(md?.title) });
+    }
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(data);
+  if (!out.length) {
+    for (const m of html.matchAll(/"videoId":"([\w-]{11})","playlistId":"/g)) if (!seen.has(m[1])) { seen.add(m[1]); out.push({ id: m[1], title: "" }); }
+  }
   const t = html.match(/<title>(.*?)<\/title>/);
   return { list, title: t ? t[1].replace(/ - YouTube$/, "") : list, videos: out };
 }

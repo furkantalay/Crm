@@ -22,6 +22,9 @@ export default async function CallReportPage({ searchParams }: { searchParams: S
   const from = isDay(sp.baslangic) ? sp.baslangic! : shiftDay(to, -13);
   const { data, error } = await supabase.rpc("call_report", { p_from: from, p_to: to });
   const rows = (data ?? []) as Row[];
+  type MS = { total: number; fast: number; late: number; never: number; avg_min: number | null;
+    by_line: { line: string; total: number; fast: number; never: number; avg_min: number | null }[] };
+  const ms = ((await supabase.rpc("missed_call_stats", { p_company: null, p_from: from, p_to: to })).data ?? null) as MS | null;
 
   // kişi bazlı toplam
   const people = new Map<string, { name: string; out: number; ans: number; inc: number; miss: number; talk: number; days: number }>();
@@ -50,6 +53,29 @@ export default async function CallReportPage({ searchParams }: { searchParams: S
       </form>
 
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error.message}</p>}
+
+      {ms && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">⚡ Cevapsız aramalara dönüş hızı</h2>
+          <p className="mb-3 text-sm text-slate-500">Hedef: 10 dakika içinde geri dönüş. 10 dakikada dönülmeyen her cevapsız arama için Merve ve Selen&apos;e alarm gider.</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Cevapsız</div><div className="text-2xl font-bold">{ms.total}</div></div>
+            <div className="rounded-lg bg-green-50 p-3"><div className="text-xs text-slate-500">⚡ 10 dk içinde</div><div className="text-2xl font-bold text-green-700">{ms.fast} <span className="text-sm">{pct(ms.fast, ms.total)}</span></div></div>
+            <div className="rounded-lg bg-amber-50 p-3"><div className="text-xs text-slate-500">⏳ Geç dönülen</div><div className="text-2xl font-bold text-amber-700">{ms.late}</div></div>
+            <div className="rounded-lg bg-red-50 p-3"><div className="text-xs text-slate-500">❌ Dönülmeyen</div><div className="text-2xl font-bold text-red-700">{ms.never}</div></div>
+            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Ort. dönüş</div><div className="text-2xl font-bold">{ms.avg_min != null ? `${ms.avg_min} dk` : "—"}</div></div>
+          </div>
+          {ms.by_line.length > 0 && (
+            <table className="mt-3 w-full text-sm">
+              <thead><tr><th className="th">Hat</th><th className="th">Cevapsız</th><th className="th">10 dk içinde</th><th className="th">Dönülmeyen</th><th className="th">Ort. dönüş</th></tr></thead>
+              <tbody>{ms.by_line.map((l) => (
+                <tr key={l.line}><td className="td">{l.line}</td><td className="td">{l.total}</td><td className="td">{l.fast} ({pct(l.fast, l.total)})</td>
+                  <td className="td">{l.never}</td><td className="td">{l.avg_min != null ? `${l.avg_min} dk` : "—"}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       <div className="card overflow-x-auto p-0">
         <h2 className="p-4 pb-2 text-lg font-semibold">Dönem toplamı · {date(from)} – {date(to)}</h2>

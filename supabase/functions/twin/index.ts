@@ -9,7 +9,22 @@ const AI_KEY = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim();
 const MODEL = Deno.env.get("TWIN_MODEL") ?? "claude-sonnet-5-5";
 const EL_KEY = (Deno.env.get("ELEVENLABS_API_KEY") ?? "").trim();
 const EL_VOICE = (Deno.env.get("ELEVENLABS_VOICE_ID") || "0t1hI1bi8zsL32ZxBYRj").trim(); // "Furkan Talay - Dijital İkiz" sesi (gizli değil)
-const EL_MODEL = Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2";
+const EL_MODEL = Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_v4";
+
+// Yazılı cevabı konuşma diline çevir: madde işaretleri, başlıklar, kalın yazı, linkler okunurken tuhaf duruyor.
+function forSpeech(t: string) {
+  return t
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/^\s*[-*•]\s+/gm, "")
+    .replace(/^\s*(\d+)[.)]\s+/gm, "$1. ")
+    .replace(/[*_`>#]/g, "")
+    .replace(/([^.!?:;,\n])\n+/g, "$1.\n")
+    .replace(/\n{2,}/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "content-type": "application/json" } });
 
@@ -62,13 +77,18 @@ Deno.serve(async (req) => {
 
     if (body.action === "speak") {
       if (!EL_KEY || !EL_VOICE) return json({ error: "Ses henüz bağlanmadı: Supabase secrets içinde ELEVENLABS_API_KEY bulunamadı." }, 400);
-      const text = String(body.text ?? "").replace(/[*#_`>]/g, "").trim().slice(0, 4000);
+      const text = forSpeech(String(body.text ?? "")).slice(0, 4000);
       if (!text) return json({ error: "Metin boş." }, 400);
-      const tr = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_VOICE}?output_format=mp3_44100_128`, {
+      const tts = (model: string, settings: Record<string, unknown>) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_VOICE}?output_format=mp3_44100_128`, {
         method: "POST",
         headers: { "xi-api-key": EL_KEY, "content-type": "application/json", accept: "audio/mpeg" },
-        body: JSON.stringify({ text, model_id: EL_MODEL, voice_settings: { stability: 0.6, similarity_boost: 0.85, style: 0, use_speaker_boost: true, speed: 1.0 } }),
+        body: JSON.stringify({ text, model_id: model, ...(model.startsWith("eleven_v4") ? { language_code: "tr" } : {}), voice_settings: settings }),
       });
+      // v4: daha doğal tonlama. Hesap/model desteklemezse eski modele düş.
+      let tr = await tts(EL_MODEL, { stability: 0.5, similarity_boost: 0.85, use_speaker_boost: true });
+      if (!tr.ok && tr.status !== 401) {
+        tr = await tts("eleven_multilingual_v2", { stability: 0.45, similarity_boost: 0.85, style: 0.15, use_speaker_boost: true, speed: 1.0 });
+      }
       if (!tr.ok) return json({ error: `Ses üretilemedi (${tr.status}): ${(await tr.text()).slice(0, 200)}` }, 502);
       return new Response(tr.body, { headers: { ...cors, "content-type": "audio/mpeg" } });
     }

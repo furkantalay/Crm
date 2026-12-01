@@ -1,0 +1,5 @@
+-- Dekont kontrolü toleransı (canlıya uygulandı):
+--  * Alıcı adı seçilen hesabın adıyla aynıysa (FURKAN TALAY = Furkan talay) "alıcı şirket hesabı değil" uyarısı kalkar.
+--  * IBAN son 4 hanede tek hane fark (0/8 gibi okuma hatası) uyuşmazlık sayılmaz; 2+ hane farkta sayılır.
+--  * Kalan tek not "Gönderen farklı kişi (kabul edilir)" ve tutar tutuyorsa durum "uygun" olur.
+-- tr_norm(text) yardımcı fonksiyonu eklendi; receipt_check_save buna göre yeniden yazıldı (tam tanım canlı veritabanında).

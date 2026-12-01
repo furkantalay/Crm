@@ -49,3 +49,6 @@ end $$;
 
 -- Akşam 17:30 (Pzt–Cmt) günün cirosu da aynı biçimde
 select cron.schedule('evening-ciro', '30 14 * * 1-6', 'select public.send_daily_summaries(0)');
+
+-- Gün özeti her gece 00:01 (İstanbul) = 21:01 UTC
+select cron.alter_job(jobid, schedule := '1 21 * * *') from cron.job where jobname = 'daily-summary';

@@ -37,7 +37,7 @@ export default async function SummaryPage({ searchParams }: { searchParams: SP }
           {day < today && <Link href={`/ozet?gun=${shiftDay(day, 1)}`} className="btn-light">Sonraki →</Link>}
         </div>
       </div>
-      <p className="text-slate-600">{date(day)}{day === today ? " (bugün, şu ana kadar)" : ""}. Her sabah 08:30&apos;da dünün özeti size bildirim olarak gelir.</p>
+      <p className="text-slate-600">{date(day)}{day === today ? " (bugün, şu ana kadar)" : ""}. Her gece 00:01&apos;de günün özeti, Pzt–Cmt 17:30&apos;da da o ana kadarki özet size bildirim olarak gelir.</p>
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error.message}</p>}
 
       {s && (

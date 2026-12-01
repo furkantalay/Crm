@@ -48,13 +48,18 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
     sale: { order_date: string; amount: number } | null; customer: { full_name: string; phone: string; sector: string | null } | null;
     sold: { full_name: string } | null; resp: { full_name: string } | null };
   const rows = (data ?? []) as unknown as Row[];
-  // Satışçı başkasının müşterisini memnuniyet için arıyorsa müşteri kaydını göremez; isim/telefonu ayrıca getir.
+  // Satışçı başkasının müşterisini memnuniyet için arıyorsa müşteri kaydını göremez; isim/telefon/eğitim ayrıca gelir.
   const own = new Set(rows.filter((r) => r.customer).map((r) => r.id)); // müşteri sayfasını açabildikleri
-  const missing = rows.filter((r) => !r.customer).map((r) => r.customer_id);
-  if (missing.length) {
-    const { data: info } = await supabase.rpc("satisfaction_customer_info", { p_ids: missing });
-    const byId = new Map(((info ?? []) as { id: number; full_name: string; phone: string; sector: string | null }[]).map((c) => [Number(c.id), c]));
-    rows.forEach((r) => { if (!r.customer) { const c = byId.get(Number(r.customer_id)); if (c) r.customer = { full_name: c.full_name, phone: c.phone, sector: c.sector }; } });
+  const training = new Map<number, string>();
+  if (rows.length) {
+    const { data: info } = await supabase.rpc("satisfaction_customer_info", { p_ids: [...new Set(rows.map((r) => r.customer_id))] });
+    const byId = new Map(((info ?? []) as { id: number; full_name: string; phone: string; sector: string | null; training: string | null }[]).map((c) => [Number(c.id), c]));
+    rows.forEach((r) => {
+      const c = byId.get(Number(r.customer_id));
+      if (!c) return;
+      if (!r.customer) r.customer = { full_name: c.full_name, phone: c.phone, sector: c.sector };
+      if (c.training) training.set(r.id, c.training);
+    });
   }
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = linker("/memnuniyet", sp);
@@ -143,7 +148,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
       <div className="card overflow-x-auto p-0">
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
-            <th className="th">Müşteri</th><th className="th">Sektör</th><th className="th">Satışı Yapan</th>
+            <th className="th">Müşteri</th><th className="th">Aldığı Eğitim</th><th className="th">Sektör</th><th className="th">Satışı Yapan</th>
             {staff && <th className="th">Sorumlu</th>}<th className="th">Satış Tarihi</th><th className="th">Aranacağı gün</th><th className="th">Arama</th><th className="th min-w-96">Durum / Not</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
@@ -153,6 +158,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
                     ? <Link href={`/datalar/${r.customer_id}`} className="font-medium text-blue-700 hover:underline">{r.customer?.full_name}</Link>
                     : <span className="font-medium">{r.customer?.full_name ?? "—"}</span>}
                   <div className="text-xs text-slate-500">{r.customer?.phone ? <a href={`tel:${r.customer.phone}`} className="hover:underline">{r.customer.phone}</a> : null}</div></td>
+                <td className="td max-w-56 text-sm">{training.get(r.id) ?? "-"}</td>
                 <td className="td max-w-40 truncate">{r.customer?.sector ?? "-"}</td>
                 <td className="td">{r.sold?.full_name ?? "-"}</td>
                 {staff && <td className="td">{r.resp?.full_name ?? "-"}</td>}
@@ -183,7 +189,7 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td className="td py-8 text-center text-slate-500" colSpan={8}>{view === "bugun" ? "Bugün aranacak memnuniyet araması yok." : "Kayıt yok."}</td></tr>}
+            {!rows.length && <tr><td className="td py-8 text-center text-slate-500" colSpan={9}>{view === "bugun" ? "Bugün aranacak memnuniyet araması yok." : "Kayıt yok."}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -25,6 +25,19 @@ export default function TwinChat() {
     setTimeout(() => end.current?.scrollIntoView({ behavior: "smooth" }), 50);
   }
 
+  const [speaking, setSpeaking] = useState<number | null>(null);
+  async function speak(i: number) {
+    setErr(""); setSpeaking(i);
+    const { data, error } = await createClient().functions.invoke("twin", { body: { action: "speak", text: msgs[i].content } });
+    setSpeaking(null);
+    if (error || !(data instanceof Blob)) {
+      let m = "Ses üretilemedi.";
+      try { const b = await (error as { context?: Response })?.context?.json(); if (b?.error) m = b.error; } catch {}
+      setErr(m); return;
+    }
+    new Audio(URL.createObjectURL(data)).play();
+  }
+
   async function rate(i: number, rating: number, fb?: string) {
     const m = msgs[i];
     if (!m.id) return;
@@ -47,6 +60,7 @@ export default function TwinChat() {
           <div className="whitespace-pre-wrap text-sm leading-relaxed">{m.content}</div>
           {m.role === "assistant" && (
             <div className="mt-2 space-y-2 text-xs text-slate-500">
+              <button type="button" className="rounded border px-2 py-0.5 hover:bg-white" disabled={speaking !== null} onClick={() => speak(i)}>{speaking === i ? "🔊 Hazırlanıyor…" : "🔊 Sesli dinle"}</button>
               {!!m.sources?.length && (
                 <details><summary className="cursor-pointer">Dayandığı kaynaklar ({m.sources.length})</summary>
                   <ul className="mt-1 list-disc pl-5">{m.sources.map((s, k) => <li key={k}>{s.url ? <a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a> : s.title}{s.heading ? ` — ${s.heading}` : ""}</li>)}</ul>

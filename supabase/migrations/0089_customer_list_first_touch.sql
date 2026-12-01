@@ -1,0 +1,2 @@
+-- v_customer_list: first_touch_at eklendi (Datalar'da "bugün gelen, aranmamış" yeşil vurgusu için)
+-- Canlıya uygulandı; tam tanım için canlı veritabanındaki görünüme bakın (sadece sona c.first_touch_at eklendi).

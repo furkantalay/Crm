@@ -8,7 +8,7 @@ const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const AI_KEY = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim();
 const MODEL = Deno.env.get("TWIN_MODEL") ?? "claude-sonnet-5-5";
 const EL_KEY = (Deno.env.get("ELEVENLABS_API_KEY") ?? "").trim();
-const EL_VOICE = (Deno.env.get("ELEVENLABS_VOICE_ID") ?? "").trim();
+const EL_VOICE = (Deno.env.get("ELEVENLABS_VOICE_ID") || "0t1hI1bi8zsL32ZxBYRj").trim(); // "Furkan Talay - Dijital İkiz" sesi (gizli değil)
 const EL_MODEL = Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "content-type": "application/json" } });
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
 
     if (body.action === "speak") {
-      if (!EL_KEY || !EL_VOICE) return json({ error: "Ses henüz bağlanmadı (ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID)." }, 400);
+      if (!EL_KEY || !EL_VOICE) return json({ error: "Ses henüz bağlanmadı: Supabase secrets içinde ELEVENLABS_API_KEY bulunamadı." }, 400);
       const text = String(body.text ?? "").replace(/[*#_`>]/g, "").trim().slice(0, 4000);
       if (!text) return json({ error: "Metin boş." }, 400);
       const tr = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${EL_VOICE}?output_format=mp3_44100_128`, {

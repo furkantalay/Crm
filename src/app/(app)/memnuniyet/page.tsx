@@ -48,6 +48,14 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
     sale: { order_date: string; amount: number } | null; customer: { full_name: string; phone: string; sector: string | null } | null;
     sold: { full_name: string } | null; resp: { full_name: string } | null };
   const rows = (data ?? []) as unknown as Row[];
+  // Satışçı başkasının müşterisini memnuniyet için arıyorsa müşteri kaydını göremez; isim/telefonu ayrıca getir.
+  const own = new Set(rows.filter((r) => r.customer).map((r) => r.id)); // müşteri sayfasını açabildikleri
+  const missing = rows.filter((r) => !r.customer).map((r) => r.customer_id);
+  if (missing.length) {
+    const { data: info } = await supabase.rpc("satisfaction_customer_info", { p_ids: missing });
+    const byId = new Map(((info ?? []) as { id: number; full_name: string; phone: string; sector: string | null }[]).map((c) => [Number(c.id), c]));
+    rows.forEach((r) => { if (!r.customer) { const c = byId.get(Number(r.customer_id)); if (c) r.customer = { full_name: c.full_name, phone: c.phone, sector: c.sector }; } });
+  }
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = linker("/memnuniyet", sp);
 
@@ -141,8 +149,10 @@ export default async function SatisfactionPage({ searchParams }: { searchParams:
           <tbody className="divide-y divide-slate-100">
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="td"><Link href={`/datalar/${r.customer_id}`} className="font-medium text-blue-700 hover:underline">{r.customer?.full_name}</Link>
-                  <div className="text-xs text-slate-500">{r.customer?.phone}</div></td>
+                <td className="td">{own.has(r.id)
+                    ? <Link href={`/datalar/${r.customer_id}`} className="font-medium text-blue-700 hover:underline">{r.customer?.full_name}</Link>
+                    : <span className="font-medium">{r.customer?.full_name ?? "—"}</span>}
+                  <div className="text-xs text-slate-500">{r.customer?.phone ? <a href={`tel:${r.customer.phone}`} className="hover:underline">{r.customer.phone}</a> : null}</div></td>
                 <td className="td max-w-40 truncate">{r.customer?.sector ?? "-"}</td>
                 <td className="td">{r.sold?.full_name ?? "-"}</td>
                 {staff && <td className="td">{r.resp?.full_name ?? "-"}</td>}

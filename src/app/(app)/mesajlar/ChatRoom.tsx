@@ -33,7 +33,8 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   const markRead = () => { supabase.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("room_id", roomId).eq("user_id", meId).then(() => undefined); };
 
   useEffect(() => { setMsgs(initial); }, [initial]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [msgs.length]);
+  // yalnız mesaj kutusunu kaydır; sayfanın kendisi zıplamasın (mobil)
+  useEffect(() => { const el = bottom.current?.parentElement; if (el) el.scrollTop = el.scrollHeight; }, [msgs.length]);
 
   useEffect(() => {
     markRead();
@@ -71,8 +72,8 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   };
 
   return (
-    <div className="flex h-[70vh] flex-col">
-      <div className="flex-1 space-y-2 overflow-y-auto p-4">
+    <div className="flex h-[calc(100dvh-11rem)] flex-col lg:h-[70vh]">
+      <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain p-4">
         {!msgs.length && <p className="py-10 text-center text-sm text-slate-500">Henüz mesaj yok. İlk mesajı yazın.</p>}
         {msgs.map((m, i) => {
           const mine = m.user_id === meId;

@@ -48,6 +48,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     supabase.from("payment_link_requests").select("id, amount, floor, status, decision_note, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(10),
     supabase.from("invoice_requests").select("id, kind, title, tax_no, tax_office, address, email, status, invoice_no, created_at, issued_at, creator:profiles!created_by(full_name)").eq("customer_id", id).order("created_at", { ascending: false }),
   ]);
+  const { data: nameHist } = await supabase.from("customer_name_history")
+    .select("old_name, new_name, source, created_at, who:profiles(full_name)").eq("customer_id", id).order("created_at", { ascending: false }).limit(10);
+  const srcLabel: Record<string, string> = { elle: "elle", nottan: "görüşme notundan otomatik", sistem: "sistem" };
   const rUrls = await receiptUrls(supabase, receipts.map((r) => r.path));
   const accounts = receiptAccounts(me);
   const L = (cat: string) => (lookups ?? []).filter((l) => l.category === cat);
@@ -60,6 +63,16 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <div>
           <Link href="/datalar" className="text-sm text-slate-500 hover:underline">← Datalar</Link>
           <h1 className="text-3xl font-bold">{c.full_name}</h1>
+          {(nameHist ?? []).length > 0 && (
+            <div className="mt-1 space-y-0.5 text-xs text-amber-800">
+              {(nameHist ?? []).map((h, i) => {
+                const who = (h.who as unknown as { full_name: string } | null)?.full_name;
+                return (
+                  <p key={i}>🔁 İsim değişti: <b>{h.old_name ?? "isimsiz kayıt"}</b> → <b>{h.new_name}</b> · {dateTime(h.created_at)} · {who ?? "Sistem"} ({srcLabel[h.source] ?? h.source})</p>
+                );
+              })}
+            </div>
+          )}
           {me.role !== "analist" && (
             <details className="mt-1 text-sm" open={/^\s*(İsimsiz|isimsiz|ana ?hat|anahat)/i.test(c.full_name ?? "")}>
               <summary className="cursor-pointer text-slate-500 hover:underline">✏️ İsmi düzenle</summary>

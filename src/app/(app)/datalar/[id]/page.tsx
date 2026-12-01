@@ -25,6 +25,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { data: c } = await supabase.from("v_customer_list").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
 
+  const { data: related } = await supabase.rpc("customer_related_history", { p_customer: Number(id) });
   const [{ data: raw }, { data: history }, { data: sales }, { data: lookups }, { data: products }, { data: sellers }, { data: calls }, { data: links }, { data: myRooms }, { data: ai }, { data: coach }] = await Promise.all([
     supabase.from("customers").select("email, extra, created_at").eq("id", id).single(),
     supabase.from("interactions").select("id, note, channel, created_at, next_followup_at, user:profiles(full_name), status:lookups(label)")
@@ -188,6 +189,24 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
             })}
             {!history?.length && <li className="text-sm text-slate-500">Henüz görüşme yok.</li>}
           </ul>
+          {(related as { customer_id: number; owner_name: string | null; owner_active: boolean; created_at: string; author: string | null; channel: string | null; note: string }[] | null)?.length ? (
+            <div className="mt-5 rounded-lg bg-amber-50 p-3">
+              <h3 className="mb-1 font-semibold">📜 Bu numaranın önceki kayıtlarındaki notlar ({(related as unknown[]).length})</h3>
+              <p className="mb-2 text-xs text-slate-600">Kişi daha önce başka bir kayıtla başvurmuş; o kayıttaki satışçı notları aşağıda.</p>
+              <ul className="space-y-2">
+                {(related as { customer_id: number; owner_name: string | null; owner_active: boolean; created_at: string; author: string | null; channel: string | null; note: string }[]).map((h, i) => (
+                  <li key={i} className="rounded border border-amber-200 bg-white p-2 text-sm">
+                    <div className="mb-1 flex flex-wrap gap-2 text-xs text-slate-500">
+                      <span>{dateTime(h.created_at)}</span><span>·</span><span>{h.author ?? "Sistem"}</span>
+                      {h.channel && <span className="pill">{h.channel}</span>}
+                      {h.owner_name && <span className="pill">kayıt sahibi: {h.owner_name}{h.owner_active ? "" : " (ayrıldı)"}</span>}
+                    </div>
+                    <p className="whitespace-pre-wrap">{h.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
         <div className="space-y-6">

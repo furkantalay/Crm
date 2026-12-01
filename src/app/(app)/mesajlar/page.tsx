@@ -28,7 +28,10 @@ export default async function ChatPage({ searchParams }: { searchParams: SP }) {
     // Analist yalnızca admin ile yazışır
     (me.role === "analist"
       ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).eq("role", "admin").neq("id", me.id)
-      : supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id)).order("full_name"),
+      : me.role === "satisci"
+        // satışçılar birbirine yazamaz: yalnız yönetim/datacı listelenir
+        ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).in("role", ["admin", "yonetici", "dataci"]).neq("id", me.id)
+        : supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id)).order("full_name"),
   ]);
   const rooms = (roomsRaw ?? []) as Room[];
   let roomId = Number(sp.oda) || 0;

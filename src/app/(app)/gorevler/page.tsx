@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import TaskList, { type Task } from "@/components/TaskList";
 import { setTaskStatus, reportTask } from "../asistan/actions";
 
-const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, confirmed_at, verify, verify_status, created_at, created_by, assignee, creator:profiles!created_by(full_name)";
+const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, snooze_until, confirmed_at, verify, verify_status, created_at, created_by, assignee, creator:profiles!created_by(full_name)";
 
 export default async function MyTasksPage() {
   const me = await getMe();

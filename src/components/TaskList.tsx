@@ -3,7 +3,7 @@ import ActionForm from "@/components/ActionForm";
 export type Task = {
   id: number; title: string; details: string | null; due_at: string | null; status: string; done_at: string | null;
   done_note: string | null; remind_count: number; created_at: string; created_by: string; assignee: string | null;
-  nag_minutes?: number | null; updates?: { at: string; note: string }[] | null; confirmed_at?: string | null;
+  nag_minutes?: number | null; updates?: { at: string; note: string; until?: string }[] | null; snooze_until?: string | null; confirmed_at?: string | null;
   verify_status?: string | null; verify?: { ozet?: string } | null;
   creator?: { full_name: string } | null; person?: { full_name: string } | null;
 };
@@ -36,7 +36,9 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
                   {showPerson && <span>👤 {t.person?.full_name ?? "Ben"}</span>}
                   {showCreator && t.creator && <span>Veren: {t.creator.full_name}</span>}
                   {t.due_at && <span className={late ? "font-semibold text-red-600" : ""}>⏰ {fmt(t.due_at)}{late ? " · gecikti" : ""}</span>}
-                  {t.nag_minutes && t.status === "acik" && <span className="font-medium text-amber-700">⏱️ {t.nag_minutes} dk&apos;da bir takipte</span>}
+                  {t.status === "acik" && t.snooze_until && new Date(t.snooze_until).getTime() > now
+                    ? <span className="font-medium text-sky-700">⏸ {fmt(t.snooze_until)}&apos;e kadar beklemede (hatırlatma yok)</span>
+                    : t.nag_minutes && t.status === "acik" && <span className="font-medium text-amber-700">⏱️ {t.nag_minutes} dk&apos;da bir takipte</span>}
                   {t.remind_count > 0 && t.status === "acik" && <span>🔔 {t.remind_count} kez soruldu</span>}
                   {t.status === "yapildi" && t.done_at && <span className="text-green-700">☑️ tiklendi {fmt(t.done_at)}</span>}
                   {awaiting && <span className="font-semibold text-amber-700">⏳ teyit bekliyor</span>}
@@ -89,7 +91,7 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
             {updates.length > 0 && (
               <ul className="mt-2 space-y-1 rounded-lg border-l-4 border-blue-400 bg-blue-50 px-3 py-2 text-sm text-slate-800">
                 {updates.map((u, i) => (
-                  <li key={i}><span className="text-xs text-slate-500">💬 {showPerson && t.person?.full_name ? `${t.person.full_name} · ` : ""}{fmt(u.at)}</span> {u.note}</li>
+                  <li key={i}><span className="text-xs text-slate-500">💬 {showPerson && t.person?.full_name ? `${t.person.full_name} · ` : ""}{fmt(u.at)}</span> {u.note}{u.until ? <span className="ml-1 text-xs font-medium text-sky-700">⏸ {u.until.split("-").reverse().join(".")}</span> : null}</li>
                 ))}
               </ul>
             )}
@@ -105,7 +107,9 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
                 {report && (
                   <ActionForm action={report} submitLabel="💬 Durum bildir" className="flex flex-col gap-2">
                     <input type="hidden" name="id" value={t.id} />
-                    <textarea name="note" required minLength={5} rows={2} placeholder="Bitmediyse ne aşamada, ne zaman biter?" className="input text-sm" />
+                    <textarea name="note" required minLength={5} rows={2} placeholder="Bitmediyse ne aşamada, ne zaman biter? (örn. &quot;Ayın 5'inde ödeyecek&quot;)" className="input text-sm" />
+                    <label className="text-xs text-slate-500">Yeni tarih (isteğe bağlı) — o güne kadar hatırlatma gelmez
+                      <input type="date" name="until" className="input mt-1 text-sm" /></label>
                   </ActionForm>
                 )}
               </div>

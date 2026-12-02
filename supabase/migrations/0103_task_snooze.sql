@@ -1,0 +1,2 @@
+-- tasks.snooze_until + parse_tr_date(): durum bildiriminde tarih verilirse (elle ya da nottan: "ayın 5'inde", "yarın", "05.12", "cuma")
+-- görev o güne ertelenir, hatırlatmalar o güne kadar durur. task_reminders snooze_until'i atlar. (Canlıya MCP ile uygulandı.)

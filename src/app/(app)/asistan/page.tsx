@@ -5,7 +5,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import TaskList, { type Task } from "@/components/TaskList";
 import { assistantAdd, confirmTask, setTaskStatus } from "./actions";
 
-const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, confirmed_at, verify, verify_status, created_at, created_by, assignee, person:profiles!assignee(full_name)";
+const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, snooze_until, confirmed_at, verify, verify_status, created_at, created_by, assignee, person:profiles!assignee(full_name)";
 
 export default async function AssistantPage() {
   const me = await requireRole(["admin", "yonetici", "analist"]);

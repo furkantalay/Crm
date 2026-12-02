@@ -45,7 +45,8 @@ export async function setTaskStatus(_: ActionState, form: FormData): Promise<Act
 export async function reportTask(_: ActionState, form: FormData): Promise<ActionState> {
   await getMe();
   const supabase = await createClient();
-  const { error } = await supabase.rpc("task_report", { p_id: Number(form.get("id")), p_note: formStr(form, "note") });
+  const until = formStr(form, "until");
+  const { error } = await supabase.rpc("task_report", { p_id: Number(form.get("id")), p_note: formStr(form, "note"), p_until: until || null });
   if (error) return { error: error.message };
   revalidatePath("/gorevler"); revalidatePath("/asistan");
   return { ok: "Durum iletildi." };

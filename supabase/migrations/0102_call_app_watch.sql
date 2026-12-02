@@ -1,0 +1,2 @@
+-- call_app_watch(): iş saatinde 45 dk veri göndermeyen arama uygulaması için settings.call_watch_recipients'e (Merve, Selen) bildirim; 10 dk'da bir cron.
+-- (Canlıya MCP apply_migration ile uygulandı.)

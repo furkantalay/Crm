@@ -1,0 +1,2 @@
+-- web_form_ingest: bütçe/Instagram/sektör/problem cevaplarını kayda ve geçmişe yazar; mevcut kayıtta eksikleri tamamlar.
+-- (Canlıya MCP apply_migration ile uygulandı; tam gövde için: select pg_get_functiondef('web_form_ingest'::regproc);)

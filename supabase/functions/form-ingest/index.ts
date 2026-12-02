@@ -68,9 +68,11 @@ Deno.serve(async (req) => {
       phone: find(body, ["phone", "telefon", "phone_number", "telefon numarasi", "telefon numaraniz", "gsm", "cep"]),
       email: find(body, ["email", "e-posta", "eposta", "mail"]),
       city: find(body, ["city", "sehir", "il"]),
-      sector: find(body, ["sector", "sektor", "sektorunuz", "isletme sektoru", "meslek", "company_name"]),
-      note: find(body, ["problem", "sorun", "ihtiyac", "mesaj", "message", "not", "notes", "aciklama", "sorununuz nedir"]),
+      sector: find(body, ["sector", "sektor", "sektorunuz", "sektorunuz nedir", "isletme sektoru", "meslek", "company_name"]),
+      note: find(body, ["problem", "sorun", "ihtiyac", "mesaj", "message", "not", "notes", "aciklama", "sorununuz nedir", "reklamlarla ilgili yasadiginiz problem nedir"]),
       training: find(body, ["egitim", "ilgilendiginiz egitim", "training", "kurs"]),
+      budget: find(body, ["aylik reklam butceniz ne kadar", "butce", "aylik butce", "reklam butcesi", "budget"]),
+      instagram: find(body, ["instagram adresiniz nedir", "instagram", "instagram adresi", "instagram hesabi"]),
       ad: {
         fbclid,
         fbc: find(body, ["fbc", "_fbc"]) ?? (fbclid ? `fb.1.${created}.${fbclid}` : null),
@@ -83,7 +85,7 @@ Deno.serve(async (req) => {
         campaign_id: find(body, ["campaign_id", "campaignId"]),
         adset_id: find(body, ["adset_id", "adSetId", "adsetId"]),
         ad_id: find(body, ["ad_id", "adId"]),
-        landing_page: find(body, ["url", "page_url", "pageUrl", "landing_page"]),
+        landing_page: find(body, ["landing_page", "url", "page_url", "pageUrl"]),
       },
     };
 

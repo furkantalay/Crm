@@ -1,0 +1,1 @@
+-- touch_first_from_call/interaction: assigned_at boşsa applied_at/created_at'e göre ilk temas; son 14 günü doldur. (Canlıya MCP ile uygulandı.)

@@ -1,0 +1,1 @@
+-- tr_fold() + trigram indeksleri + search_customer_ids(): Datalar araması ad/telefon/TÜM notlarda, Türkçe harf duyarsız. (Canlıya MCP ile uygulandı.)

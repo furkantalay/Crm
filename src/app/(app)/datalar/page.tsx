@@ -30,7 +30,12 @@ export default async function DatalarPage({ searchParams }: { searchParams: SP }
   if (sp.bit) q = q.lte("applied_at", `${sp.bit}T23:59:59+03:00`);
   if (sp.q) {
     const term = sp.q.replace(/[,()*%]/g, " ").trim();
-    if (term) q = q.or(`full_name.ilike.*${term}*,phone.ilike.*${term}*,last_note.ilike.*${term}*`);
+    // Ad, telefon ve tüm görüşme notlarında; Türkçe büyük/küçük harf farkı gözetmeden (ARALIK = Aralık)
+    if (term) {
+      const { data: ids } = await supabase.rpc("search_customer_ids", { p_term: term });
+      const list = ((ids as number[] | null) ?? []).slice(0, 1200); // URL uzunluğu sınırı
+      q = q.in("id", list.length ? list : [-1]);
+    }
   }
   // varsayılan: en son atanan / başvuran en üstte
   const sort = sp.sirala === "islem" ? "last_action_at" : sp.sirala === "puan" ? "ai_score" : sp.sirala === "basvuru" ? "applied_at" : "sort_at";

@@ -26,8 +26,31 @@ export default function TwinChat() {
   }
 
   const [speaking, setSpeaking] = useState<number | null>(null);
+  // iPhone/Safari: ses yalnız dokunuşun içinde başlatılabilir. Tek bir <audio> öğesini dokunuş anında "kilidini açıp"
+  // ses hazır olunca onu çalıyoruz; yine engellenirse "▶ Oynat" düğmesi çıkar. Üretilen ses mesaj başına saklanır (tekrar ücret yok).
+  const player = useRef<HTMLAudioElement | null>(null);
+  const audioCache = useRef<Map<number, string>>(new Map());
+  const [ready, setReady] = useState<number | null>(null);
+  const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+  function getPlayer() {
+    if (!player.current) { player.current = new Audio(); player.current.setAttribute("playsinline", ""); }
+    return player.current;
+  }
+  async function playUrl(i: number, url: string) {
+    const a = getPlayer();
+    a.src = url;
+    try { await a.play(); setReady(null); }
+    catch { setReady(i); } // tarayıcı engelledi: kullanıcı "▶ Oynat"a dokununca çalar
+  }
+
   async function speak(i: number) {
-    setErr(""); setSpeaking(i);
+    setErr("");
+    const a = getPlayer();
+    const cached = audioCache.current.get(i);
+    if (cached) { await playUrl(i, cached); return; }
+    a.src = SILENT; a.play().catch(() => {}); // dokunuş anında kilidi aç
+    setSpeaking(i);
     try {
       const sb = createClient();
       const { data: { session } } = await sb.auth.getSession();
@@ -40,10 +63,11 @@ export default function TwinChat() {
         const b = await r.json().catch(() => null);
         setErr(b?.error ?? `Ses üretilemedi (${r.status}).`); return;
       }
-      const blob = await r.blob();
-      await new Audio(URL.createObjectURL(blob)).play();
+      const url = URL.createObjectURL(await r.blob());
+      audioCache.current.set(i, url);
+      await playUrl(i, url);
     } catch (e) {
-      setErr("Ses çalınamadı: " + String(e).slice(0, 120));
+      setErr("Ses alınamadı: " + String(e).slice(0, 120));
     } finally {
       setSpeaking(null);
     }
@@ -72,6 +96,9 @@ export default function TwinChat() {
           {m.role === "assistant" && (
             <div className="mt-2 space-y-2 text-xs text-slate-500">
               <button type="button" className="rounded border px-2 py-0.5 hover:bg-white" disabled={speaking !== null} onClick={() => speak(i)}>{speaking === i ? "🔊 Hazırlanıyor…" : "🔊 Sesli dinle"}</button>
+              {ready === i && (
+                <button type="button" className="ml-2 rounded bg-slate-900 px-2 py-0.5 text-white" onClick={() => { const u = audioCache.current.get(i); if (u) playUrl(i, u); }}>▶ Oynat</button>
+              )}
               {!!m.sources?.length && (
                 <details><summary className="cursor-pointer">Dayandığı kaynaklar ({m.sources.length})</summary>
                   <ul className="mt-1 list-disc pl-5">{m.sources.map((s, k) => <li key={k}>{s.url ? <a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a> : s.title}{s.heading ? ` — ${s.heading}` : ""}</li>)}</ul>

@@ -1,0 +1,2 @@
+-- speed_alerts: eski datadan dağıtılanlar (başvuru, atanmadan >1 gün önce) için satışçıya 120 dk, yöneticiye 240 dk (mesai içi).
+-- Ayar: companies.settings.speed.old_seller_min / old_manager_min. (Canlıya MCP ile uygulandı.)

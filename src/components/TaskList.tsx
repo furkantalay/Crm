@@ -23,7 +23,7 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
         const late = t.status === "acik" && t.due_at && new Date(t.due_at).getTime() < now;
         // Başkasının verdiği iş: alan kişi açıklama yazmadan kapatamaz, iptal edemez.
         const fromOther = !!asAssignee && !!meId && t.created_by !== meId;
-        const updates = (t.updates ?? []).slice(-3).reverse();
+        const updates = (t.updates ?? []).slice(-5).reverse();
         const delegated = !!t.assignee && t.assignee !== t.created_by;
         const awaiting = t.status === "yapildi" && delegated && !t.confirmed_at;
         return (
@@ -87,9 +87,9 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
               </div>
             )}
             {updates.length > 0 && (
-              <ul className="mt-2 space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+              <ul className="mt-2 space-y-1 rounded-lg border-l-4 border-blue-400 bg-blue-50 px-3 py-2 text-sm text-slate-800">
                 {updates.map((u, i) => (
-                  <li key={i}><span className="text-xs text-slate-500">💬 {fmt(u.at)}</span> {u.note}</li>
+                  <li key={i}><span className="text-xs text-slate-500">💬 {showPerson && t.person?.full_name ? `${t.person.full_name} · ` : ""}{fmt(u.at)}</span> {u.note}</li>
                 ))}
               </ul>
             )}

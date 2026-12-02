@@ -1,0 +1,2 @@
+-- morning_brief_items: geciken görevlerde son cevap, yeni 'replies' (son 24 saat ekip cevapları), to_confirm'de açıklama.
+-- (Canlıya MCP apply_migration ile uygulandı.)

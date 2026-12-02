@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import VoiceNote from "@/components/VoiceNote";
+import AutoRefresh from "@/components/AutoRefresh";
 import TaskList, { type Task } from "@/components/TaskList";
 import { assistantAdd, confirmTask, setTaskStatus } from "./actions";
 
@@ -22,6 +23,7 @@ export default async function AssistantPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      <AutoRefresh seconds={30} />
       <div>
         <h1 className="text-3xl font-bold">🤖 Asistan</h1>
         <p className="text-slate-600">Aklına geleni yaz ya da söyle. Asistan işlere böler, ekipten birine aitse ona iletir, bitene kadar hatırlatır ve bittiğinde sana haber verir.</p>

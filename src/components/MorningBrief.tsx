@@ -4,9 +4,10 @@ import { ackBrief, confirmFromBrief, tickTask } from "@/app/(app)/sabah/actions"
 
 export type BriefItems = {
   mine: { id: number; title: string; due_at: string | null; note: boolean; late: boolean; from: string | null }[];
-  given_late: { id: number; title: string; due_at: string | null; who: string | null }[];
+  given_late: { id: number; title: string; due_at: string | null; who: string | null; last?: string | null; last_at?: string | null }[];
+  replies?: { id: number; title: string; who: string | null; last: string | null; last_at: string | null }[];
   given_open: number;
-  to_confirm?: { id: number; title: string; done_at: string | null; who: string | null }[];
+  to_confirm?: { id: number; title: string; done_at: string | null; who: string | null; note?: string | null }[];
 };
 
 /** Sabah listesi: işler tek tek tiklenir; "Okudum" denene kadar her sayfanın üstünde kalır. */
@@ -41,6 +42,7 @@ export default function MorningBrief({ id, items, full = false }: { id: number; 
             {items.to_confirm.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-2">
                 <span>• {t.who ?? "?"}: {t.title}</span>
+                {t.note && <span className="w-full pl-3 text-slate-700">💬 {t.note}</span>}
                 <form action={confirmFromBrief}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="ok" value="1" />
                   <button className="rounded bg-green-600 px-2 py-0.5 text-xs text-white">✔️ Teyit</button></form>
                 <form action={confirmFromBrief}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="ok" value="0" />
@@ -54,7 +56,23 @@ export default function MorningBrief({ id, items, full = false }: { id: number; 
         <div className="mt-3 border-t border-amber-200 pt-2 text-sm">
           <div className="font-semibold">⚠️ Ekipte geciken görevler</div>
           <ul className="mt-1 space-y-0.5">
-            {items.given_late.map((t) => <li key={t.id}>• {t.who ?? "?"}: {t.title} <span className="text-red-700">({t.due_at ? dateTime(t.due_at) : ""})</span></li>)}
+            {items.given_late.map((t) => (
+              <li key={t.id}>• {t.who ?? "?"}: {t.title} <span className="text-red-700">({t.due_at ? dateTime(t.due_at) : ""})</span>
+                {t.last && <div className="pl-3 text-slate-700">💬 {t.last_at ? <span className="text-xs text-slate-500">{dateTime(t.last_at)} </span> : null}{t.last}</div>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!!items.replies?.length && (
+        <div className="mt-3 border-t border-amber-200 pt-2 text-sm">
+          <div className="font-semibold">💬 Ekipten gelen cevaplar (son 24 saat)</div>
+          <ul className="mt-1 space-y-0.5">
+            {items.replies.map((t) => (
+              <li key={t.id}>• {t.who ?? "?"}: {t.title}
+                <div className="pl-3 text-slate-700">💬 {t.last_at ? <span className="text-xs text-slate-500">{dateTime(t.last_at)} </span> : null}{t.last}</div>
+              </li>
+            ))}
           </ul>
         </div>
       )}

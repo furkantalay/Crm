@@ -11,8 +11,27 @@ export type CoachRow = { mode: "pre" | "post"; question: string | null; advice: 
 type Action = (state: { ok?: string; error?: string } | null, form: FormData) => Promise<{ ok?: string; error?: string } | null>;
 
 /** Satış koçu: aramadan önce hazırlık + son görüşmeye göre sonraki arama önerisi. */
+// Yapay zekâ bazen liste yerine metin/nesne döndürüyor: sayfa çökmesin diye her alanı güvenli biçime çevir
+const txt = (v: unknown): string | undefined =>
+  v == null || v === "" ? undefined : typeof v === "string" ? v : typeof v === "object" ? Object.values(v as object).map((x) => txt(x)).filter(Boolean).join(" — ") : String(v);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null || v === "" ? [] : typeof v === "string" ? v.split(/\n+/).filter(Boolean) : typeof v === "object" ? Object.values(v as object) : [v]);
+function clean(a: CoachAdvice | null | undefined): CoachAdvice | undefined {
+  if (!a || typeof a !== "object") return undefined;
+  const r = a as Record<string, unknown>;
+  const urun = r.urun && typeof r.urun === "object" ? r.urun as Record<string, unknown> : typeof r.urun === "string" ? { ad: r.urun } : undefined;
+  return {
+    ozet: txt(r.ozet), hedef: txt(r.hedef), acilis: txt(r.acilis), kapanis: txt(r.kapanis), sonraki_arama: txt(r.sonraki_arama),
+    dikkat: txt(r.dikkat), cevap: txt(r.cevap), sektor_ipucu: txt(r.sektor_ipucu), ornek: txt(r.ornek),
+    sorular: list(r.sorular).map((q) => txt(q)).filter((q): q is string => !!q),
+    urun: urun ? { ad: txt(urun.ad), neden: txt(urun.neden) } : undefined,
+    itirazlar: list(r.itirazlar).map((x) => x && typeof x === "object"
+      ? { itiraz: txt((x as Record<string, unknown>).itiraz) ?? "", cevap: txt((x as Record<string, unknown>).cevap) ?? "" }
+      : { itiraz: "", cevap: txt(x) ?? "" }).filter((x) => x.itiraz || x.cevap),
+  };
+}
+
 export default function SalesCoach({ customerId, last, action }: { customerId: number; last: CoachRow | null; action: Action }) {
-  const a = last?.advice;
+  const a = clean(last?.advice);
   return (
     <div className="card border-l-4 border-emerald-500">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -49,7 +68,7 @@ export default function SalesCoach({ customerId, last, action }: { customerId: n
             <div><div className="mb-1 font-semibold">🛡 Olası itirazlar</div>
               <div className="space-y-2">{a.itirazlar.map((x, i) => (
                 <div key={i} className="rounded-lg border border-slate-200 p-2">
-                  <div className="text-slate-500">&ldquo;{x.itiraz}&rdquo;</div>
+                  {x.itiraz && <div className="text-slate-500">&ldquo;{x.itiraz}&rdquo;</div>}
                   <div className="mt-0.5">→ {x.cevap}</div>
                 </div>))}</div></div>
           )}

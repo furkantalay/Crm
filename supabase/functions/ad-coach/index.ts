@@ -33,53 +33,62 @@ async function graph(path: string, params: Record<string, string> = {}) {
   return b;
 }
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
-const RESULT_KEYS: [string, string][] = [
-  ["offsite_conversion.fb_pixel_purchase", "satın alma"], ["purchase", "satın alma"],
-  ["onsite_conversion.messaging_conversation_started_7d", "mesaj başlatma"],
-  ["lead", "form/potansiyel müşteri"], ["onsite_conversion.lead_grouped", "form/potansiyel müşteri"],
-  ["offsite_conversion.fb_pixel_lead", "web form"], ["complete_registration", "kayıt"],
-  ["landing_page_view", "sayfa görüntüleme"], ["link_click", "bağlantı tıklaması"],
-];
 type Row = Record<string, unknown> & { actions?: { action_type: string; value: string }[]; cost_per_action_type?: { action_type: string; value: string }[] };
-function mainResult(r: Row) {
-  const acts = r.actions ?? [];
-  for (const [k, label] of RESULT_KEYS) {
-    const a = acts.find((x) => x.action_type === k);
-    if (a && Number(a.value) > 0) {
-      const c = (r.cost_per_action_type ?? []).find((x) => x.action_type === k);
-      return { sonuc: label, adet: Number(a.value), maliyet: c ? Math.round(Number(c.value) * 100) / 100 : null };
-    }
-  }
-  return { sonuc: null, adet: 0, maliyet: null };
-}
+// Sonuçlar: aynı şeyi sayan birden fazla Meta olayından en büyüğünü al (çift sayma olmasın)
+const GROUPS: [string, string[]][] = [
+  ["satin_alma", ["offsite_conversion.fb_pixel_purchase", "purchase", "onsite_web_purchase"]],
+  ["form_lead", ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"]],
+  ["mesaj", ["onsite_conversion.messaging_conversation_started_7d"]],
+  ["kayit", ["complete_registration", "offsite_conversion.fb_pixel_complete_registration"]],
+  ["sayfa_goruntuleme", ["landing_page_view"]],
+  ["baglanti_tiklama", ["link_click"]],
+];
 const num = (v: unknown, d = 2) => (v == null ? null : Math.round(Number(v) * 10 ** d) / 10 ** d);
+function results(r: Row) {
+  const out: Record<string, { adet: number; maliyet: number | null }> = {};
+  const spend = Number(r.spend ?? 0);
+  for (const [k, keys] of GROUPS) {
+    const n = Math.max(0, ...keys.map((t) => Number((r.actions ?? []).find((x) => x.action_type === t)?.value ?? 0)));
+    if (n > 0) out[k] = { adet: n, maliyet: spend ? num(spend / n) : null };
+  }
+  return out;
+}
 function slim(r: Row, nameKey: string) {
-  const m = mainResult(r);
   return { ad: r[nameKey], hedef: r.objective ?? undefined, harcama: num(r.spend), gosterim: Number(r.impressions ?? 0), erisim: Number(r.reach ?? 0),
-    siklik: num(r.frequency), ctr: num(r.ctr), tbm: num(r.cpc), bgbm: num(r.cpm), sonuc: m.sonuc, sonuc_adet: m.adet, sonuc_maliyeti: m.maliyet };
+    siklik: num(r.frequency), ctr: num(r.ctr), tbm: num(r.cpc), bgbm: num(r.cpm), sonuclar: results(r) };
+}
+function top<T extends { harcama: number | null }>(rows: T[], n: number) {
+  const s = [...rows].filter((x) => (x.harcama ?? 0) > 0).sort((a, b) => (b.harcama ?? 0) - (a.harcama ?? 0));
+  const rest = s.slice(n);
+  return { liste: s.slice(0, n), digerleri: rest.length ? { adet: rest.length, toplam_harcama: num(rest.reduce((t, x) => t + (x.harcama ?? 0), 0)) } : null };
 }
 async function collect(actId: string, days = 7) {
   const end = new Date(Date.now() - 864e5); // dün dahil
   const start = new Date(end.getTime() - (days - 1) * 864e5);
   const pEnd = new Date(start.getTime() - 864e5), pStart = new Date(pEnd.getTime() - (days - 1) * 864e5);
   const tr = (a: Date, b: Date) => JSON.stringify({ since: ymd(a), until: ymd(b) });
-  const F = "campaign_name,objective,spend,impressions,reach,frequency,ctr,cpc,cpm,actions,cost_per_action_type";
+  const F = "campaign_name,objective,spend,impressions,reach,frequency,ctr,cpc,cpm,actions";
+  const T = "spend,impressions,reach,frequency,ctr,cpc,cpm,actions";
   const [acc, camp, campPrev, ads, tot, totPrev] = await Promise.all([
     graph(`act_${actId}`, { fields: "name,currency,account_status,timezone_name" }),
-    graph(`act_${actId}/insights`, { level: "campaign", fields: F, time_range: tr(start, end), limit: "50" }),
-    graph(`act_${actId}/insights`, { level: "campaign", fields: F, time_range: tr(pStart, pEnd), limit: "50" }),
-    graph(`act_${actId}/insights`, { level: "ad", fields: "ad_name,campaign_name,spend,impressions,frequency,ctr,cpm,actions,cost_per_action_type", time_range: tr(start, end), limit: "40", sort: "spend_descending" }),
-    graph(`act_${actId}/insights`, { fields: "spend,impressions,reach,frequency,ctr,cpc,cpm,actions,cost_per_action_type", time_range: tr(start, end) }),
-    graph(`act_${actId}/insights`, { fields: "spend,impressions,reach,frequency,ctr,cpc,cpm,actions,cost_per_action_type", time_range: tr(pStart, pEnd) }),
+    graph(`act_${actId}/insights`, { level: "campaign", fields: F, time_range: tr(start, end), limit: "300" }),
+    graph(`act_${actId}/insights`, { level: "campaign", fields: F, time_range: tr(pStart, pEnd), limit: "300" }),
+    graph(`act_${actId}/insights`, { level: "ad", fields: "ad_name,campaign_name,spend,impressions,frequency,ctr,cpm,actions", time_range: tr(start, end), limit: "300" }),
+    graph(`act_${actId}/insights`, { fields: T, time_range: tr(start, end) }),
+    graph(`act_${actId}/insights`, { fields: T, time_range: tr(pStart, pEnd) }),
   ]);
   const sum = (x: { data?: Row[] }) => (x.data?.[0] ? slim(x.data[0], "x") : null);
+  const c = top((camp.data ?? []).map((r: Row) => slim(r, "campaign_name")), 15);
+  const cp = top((campPrev.data ?? []).map((r: Row) => slim(r, "campaign_name")), 15);
+  const ad = top((ads.data ?? []).map((r: Row) => ({ ...slim(r, "ad_name"), kampanya: r.campaign_name })), 12);
   return {
     hesap: { ad: acc.name, para_birimi: acc.currency, durum: acc.account_status, saat_dilimi: acc.timezone_name },
     donem: { bu_hafta: `${ymd(start)} – ${ymd(end)}`, gecen_hafta: `${ymd(pStart)} – ${ymd(pEnd)}` },
+    not: "sonuclar: her sonuç türü için adet ve sonuç başı maliyet (harcama/adet). Kampanyalar ve reklamlar harcamaya göre sıralı; en çok harcayanlar listede, kalanı 'digerleri'nde.",
     toplam_bu_hafta: sum(tot), toplam_gecen_hafta: sum(totPrev),
-    kampanyalar_bu_hafta: (camp.data ?? []).map((r: Row) => slim(r, "campaign_name")),
-    kampanyalar_gecen_hafta: (campPrev.data ?? []).map((r: Row) => slim(r, "campaign_name")),
-    reklamlar_bu_hafta: (ads.data ?? []).filter((r: Row) => Number(r.spend) > 0).map((r: Row) => ({ ...slim(r, "ad_name"), kampanya: r.campaign_name })),
+    kampanyalar_bu_hafta: c.liste, diger_kampanyalar_bu_hafta: c.digerleri,
+    kampanyalar_gecen_hafta: cp.liste, diger_kampanyalar_gecen_hafta: cp.digerleri,
+    en_cok_harcayan_reklamlar: ad.liste, diger_reklamlar: ad.digerleri,
     period: { start: ymd(start), end: ymd(end) },
   };
 }
@@ -95,14 +104,16 @@ KURALLAR:
 - Kesin sonuç ya da kazanç sözü verme.
 - Yapay zekâ koçu olduğunu gizleme.`;
 
-async function ask(system: string, messages: { role: string; content: string }[], max = 3000) {
+async function ask(system: string, messages: { role: string; content: string }[], max = 8000) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: max, system, messages }),
   });
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(b?.error?.message ?? "Yapay zekâ yanıt vermedi");
-  return (b.content ?? []).map((c: { text?: string }) => c.text ?? "").join("").trim();
+  const text = (b.content ?? []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text ?? "").join("").trim();
+  if (!text) throw new Error("Yapay zekâ boş cevap döndü" + (b.stop_reason ? ` (${b.stop_reason})` : ""));
+  return text;
 }
 
 async function makeReport(acc: { id: number; owner_name: string; ad_account_id: string }) {
@@ -211,7 +222,7 @@ Deno.serve(async (req) => {
       for (const m of hist) { if (msgs.length && msgs[msgs.length - 1].role === m.role) msgs[msgs.length - 1].content += "\n" + m.content; else msgs.push({ role: m.role, content: m.content }); }
       while (msgs.length && msgs[0].role !== "user") msgs.shift();
       const system = `${PERSONA}\n\nŞu an ${a.owner_name} ile sohbet ediyorsun; kısa ve net cevap ver (çoğunlukla 3-8 cümle, gerekirse kısa maddeler).\n\n<hesap_verisi_son_7_gun>\n${JSON.stringify(data)}\n</hesap_verisi_son_7_gun>\n\n<son_haftalik_rapor>\n${rep?.report ?? "(henüz yok)"}\n</son_haftalik_rapor>\n\n<furkanin_notlari>\n${bilgi}\n</furkanin_notlari>`;
-      const answer = await ask(system, msgs, 2000);
+      const answer = await ask(system, msgs, 4000);
       await db("coach_messages", { method: "POST", body: JSON.stringify({ account_id: a.id, role: "assistant", content: answer }) });
       return json({ answer });
     }

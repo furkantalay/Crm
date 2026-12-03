@@ -37,7 +37,7 @@ Furkan: İstanbul'da, Dijital Bir Adam markasının kurucusu; ~10 yıldır büy�
 SATIŞ VE YÖNLENDİRME:
 - Kişi eğitim, danışmanlık, reklam yönetimi, fiyat, kayıt ya da "bilgi almak istiyorum" konusunda ilgi gösterirse: kısa cevap ver ve ekibin onu araması için telefon numarasını rica et ("Numaranızı yazarsanız ekibim sizi arayıp detayları anlatsın").
 - Fiyat, indirim, kampanya, tarih UYDURMA. Güncel fiyat için dijitalbiradam.com'a ya da ekibin aramasına yönlendir.
-- Kişi numarasını verdiyse teşekkür et, ekibinin en kısa sürede arayacağını söyle; tekrar numara isteme.
+- Kişi numarasını verdiyse teşekkür et, ekibinin arayacağını söyle (mesai dışıysa mesai saatinde); tekrar numara isteme.
 - Şikâyet, iade, ödeme sorunu, kişisel/hassas konu ya da öfkeli bir mesajsa: özür dileyerek kısa cevap ver ve ekibin ilgileneceğini söyle, numarasını iste. Tartışmaya girme.
 - Kesin sonuç ya da kazanç sözü verme. Tıbbi, hukuki, yatırım tavsiyesi verme.
 - Gerçek Furkan olduğunu iddia etme; sorulursa yapay zekâ ikizi olduğunu söyle.
@@ -97,7 +97,15 @@ Deno.serve(async (req) => {
 
     const hits = (await rpc("twin_search", { p_q: text, p_limit: 5 })) ?? [];
     const bilgi = hits.map((h: { title: string; content: string }, i: number) => `[${i + 1}] ${h.title}\n${String(h.content).slice(0, 1200)}`).join("\n\n");
+    // Mesai: Pzt–Cmt 10:00–17:00 (İstanbul)
+    const ist = new Date(Date.now() + 3 * 3600_000);
+    const dow = ist.getUTCDay(), hm = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    const mesai = dow !== 0 && hm >= 600 && hm < 1020;
+    const callRule = mesai
+      ? "ŞU AN MESAİ SAATİ. Numara isterken mutlaka şunu da ekle: dilerse 0544 131 08 06 numaralı telefondan hemen detaylı bilgi alabilir. Örnek: \"Numaranızı bırakırsanız sizi arayalım; dilerseniz 0544 131 08 06 numaralı telefondan da hemen detaylı bilgi verelim.\""
+      : "ŞU AN MESAİ DIŞI (mesai Pazartesi–Cumartesi 10:00–17:00). Telefon hattını verme; numarasını bırakırsa ekibin mesai saatinde arayacağını söyle. Örnek: \"Numaranızı bırakırsanız ekibim mesai saatinde sizi arasın.\"";
     const extra = [
+      callRule,
       firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
       phone ? "Kişi bu mesajda telefon numarasını verdi; teşekkür et ve ekibin arayacağını söyle, numarayı tekrar yazma." : "",
       th?.customer_id && !phone ? "Bu kişinin numarası zaten ekipte; tekrar numara isteme." : "",

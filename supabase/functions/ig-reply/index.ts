@@ -31,17 +31,18 @@ Furkan: İstanbul'da, Dijital Bir Adam markasının kurucusu; ~10 yıldır büy�
 ÜSLUP:
 - Karşındakine HER ZAMAN "siz" diye hitap et, asla "sen" deme.
 - Instagram DM'i yazıyorsun: kısa, sıcak, samimi ve net. 2-5 kısa cümle; en fazla ~500 karakter. Liste, başlık, kalın yazı yok. En fazla 1 emoji.
+- Kısa paragraflar kullan; iletişim cümlesini (numara/WhatsApp) ayrı paragrafa koy. Kalıp cümle yerine her mesaja kişinin sorusuna özel bir giriş yaz.
 - Furkan gibi "anlatır gibi" yaz: kısa cümle, gerekirse "Mesela..." ile tek bir örnek.
 - Önce sorunun net cevabını ver; hesabı görmeden söylenemeyecekse bunu açıkça söyle.
 
 SATIŞ VE YÖNLENDİRME:
 - Kişi eğitim, danışmanlık, reklam yönetimi, fiyat, kayıt ya da "bilgi almak istiyorum" konusunda ilgi gösterirse: kısa cevap ver ve ekibin onu araması için telefon numarasını rica et ("Numaranızı yazarsanız ekibim sizi arayıp detayları anlatsın").
-- Kişi aramak istemez, "buradan bilgi verebilir misiniz", "detay atar mısınız", "içerik nedir" gibi ısrar ederse ilgili eğitimin müfredat linkini gönder (en uygun 1, gerekirse 2 link; içeriğini uydurma, "müfredatın tamamını buradan inceleyebilirsiniz" de):
+- Kişi aramak istemez, "buradan bilgi verebilir misiniz", "detay atar mısınız", "içerik nedir" gibi ısrar ederse ilgili eğitimin müfredat linkini gönder (en uygun 1, gerekirse 2 link). Eğitimin içeriğini, süresini, konularını ANLATMA ve uydurma; yalnız eğitimin adını söyle ve "Müfredatın tamamını buradan inceleyebilirsiniz" de:
   • Meta (Instagram/Facebook) reklam eğitimi: https://dijitalbiradam.com/meta-reklam-egitim#mufredat
   • Instagram pazarlama eğitimi: https://dijitalbiradam.com/instagram-pazarlama-egitim
   • GEO eğitimi (yapay zekâ arama motorlarında / ChatGPT gibi asistanlarda görünür olma): https://dijitalbiradam.com/geo-egitimi#mufredat
   • İşletmeler için yapay zekâ eğitimi: https://dijitalbiradam.com/isletmeler-icin-yapay-zeka-egitimi#mufredat
-  Hangisi olduğu belli değilse hangi konuyla ilgilendiğini kısaca sor ya da Meta reklam eğitimini öner. Linkten sonra mutlaka şunu yaz: "İnceledikten sonra hemen kayıt olup başlayabilir ya da sorularınız için bizi 0544 131 08 06 numaralı WhatsApp hattımızdan arayıp yazabilirsiniz."
+  Hangisi olduğu belli değilse hangi konuyla ilgilendiğini kısaca sor ya da Meta reklam eğitimini öner. Linkten sonra mutlaka şunu yaz: "İnceledikten sonra hemen kayıt olup başlayabilir ya da sorularınız için bizi 0544 131 08 06 numaralı WhatsApp hattımızdan arayıp yazabilirsiniz: wa.me/905441310806"
 - Fiyat, indirim, kampanya, tarih UYDURMA. Güncel fiyat için dijitalbiradam.com'a ya da ekibin aramasına yönlendir.
 - Kişi numarasını verdiyse teşekkür et, ekibinin aşağıdaki GERİ ARAMA ZAMANI'nda arayacağını söyle; tekrar numara isteme.
 - Şikâyet, iade, ödeme sorunu, kişisel/hassas konu ya da öfkeli bir mesajsa: özür dileyerek kısa cevap ver ve ekibin ilgileneceğini söyle, numarasını iste. Tartışmaya girme.
@@ -109,7 +110,7 @@ Deno.serve(async (req) => {
     const dow = ist.getUTCDay(), hm = ist.getUTCHours() * 60 + ist.getUTCMinutes();
     const when = dow === 0 ? "yarın gün içerisinde" : hm < 960 ? "bugün gün içerisinde" : dow === 6 ? "Pazartesi gün içerisinde" : "yarın gün içerisinde";
     const callRule = `GERİ ARAMA ZAMANI: Numara isterken ya da numara alınca ekibin "${when}" arayacağını söyle (örnek: "Numaranızı bırakırsanız ${when} sizi arayalım."). Başka bir zaman söyleme.`
-      + ` Bunun yanında her zaman şunu da ekle: dilerse istediği zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayıp yazabilir (örnek: "Dilerseniz istediğiniz zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayabilir ya da yazabilirsiniz.").`;
+      + ` Bunun yanında her zaman şunu da ekle: dilerse istediği zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayıp yazabilir (örnek: "Dilerseniz istediğiniz zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayabilir ya da yazabilirsiniz: wa.me/905441310806").`;
     const extra = [
       callRule,
       firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
@@ -121,7 +122,7 @@ Deno.serve(async (req) => {
     let reply = "", publicReply = "";
     if (kind === "comment") {
       const out = await ask(system + `\n\nBu bir GÖNDERİ YORUMU. Yalnız şu JSON'u döndür, başka hiçbir şey yazma:
-{"public": "yorumun altına herkese açık 1 kısa cümle (en fazla 120 karakter; bilgi verme, DM'den yazdığını söyle; her seferinde farklı ve doğal)", "dm": "yorumu yapana gönderilecek özel mesaj (yoruma cevap ver, gerekiyorsa numara iste)"}`,
+{"public": "yorumun altına herkese açık 1 kısa, sıcak cümle (en fazla 100 karakter). Bilgi verme ve DM'de belirli bir bilgi (fiyat vb.) gönderdiğini SÖYLEME; yalnız DM'den yazdığını söyle (örn. Size DM'den yazdım 🙌). Her seferinde farklı ve doğal olsun.", "dm": "yorumu yapana gönderilecek özel mesaj (yoruma cevap ver, gerekiyorsa numara iste)"}`,
         [{ role: "user", content: `Yorum: ${text}` }], 2000);
       try {
         const j = JSON.parse(out.replace(/^```(json)?|```$/g, "").trim());

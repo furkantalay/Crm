@@ -78,9 +78,9 @@ async function collect(actId: string, days = 7) {
     graph(`act_${actId}/insights`, { fields: T, time_range: tr(pStart, pEnd) }),
   ]);
   const sum = (x: { data?: Row[] }) => (x.data?.[0] ? slim(x.data[0], "x") : null);
-  const c = top((camp.data ?? []).map((r: Row) => slim(r, "campaign_name")), 15);
-  const cp = top((campPrev.data ?? []).map((r: Row) => slim(r, "campaign_name")), 15);
-  const ad = top((ads.data ?? []).map((r: Row) => ({ ...slim(r, "ad_name"), kampanya: r.campaign_name })), 12);
+  const c = top((camp.data ?? []).map((r: Row) => slim(r, "campaign_name")), 30);
+  const cp = top((campPrev.data ?? []).map((r: Row) => slim(r, "campaign_name")), 30);
+  const ad = top((ads.data ?? []).map((r: Row) => ({ ...slim(r, "ad_name"), kampanya: r.campaign_name })), 20);
   return {
     hesap: { ad: acc.name, para_birimi: acc.currency, durum: acc.account_status, saat_dilimi: acc.timezone_name },
     donem: { bu_hafta: `${ymd(start)} – ${ymd(end)}`, gecen_hafta: `${ymd(pStart)} – ${ymd(pEnd)}` },
@@ -192,7 +192,13 @@ Deno.serve(async (req) => {
     if (!a) return json({ error: "Bağlantı geçersiz ya da kapatılmış" }, 404);
 
     if (action === "view") {
-      const reports = (await db(`coach_reports?account_id=eq.${a.id}&select=id,period_start,period_end,report,created_at&order=created_at.desc&limit=8`)) ?? [];
+      const raw = (await db(`coach_reports?account_id=eq.${a.id}&report=neq.&select=id,period_start,period_end,report,created_at,metrics&order=created_at.desc&limit=8`)) ?? [];
+      // Sayfadaki göstergeler için özet (tüm ham veri gönderilmez)
+      const reports = raw.map((r: { metrics?: Record<string, unknown> } & Record<string, unknown>) => {
+        const m = (r.metrics ?? {}) as Record<string, unknown>;
+        return { ...r, metrics: { para_birimi: (m.hesap as Record<string, unknown> | undefined)?.para_birimi, bu: m.toplam_bu_hafta, gecen: m.toplam_gecen_hafta,
+          kampanyalar: ((m.kampanyalar_bu_hafta as unknown[]) ?? []).slice(0, 6) } };
+      });
       const msgs = (await db(`coach_messages?account_id=eq.${a.id}&select=role,content,created_at&order=created_at.desc&limit=40`)) ?? [];
       return json({ name: a.owner_name, account: a.last_check?.name ?? null, currency: a.last_check?.currency ?? null, reports, messages: msgs.reverse() });
     }

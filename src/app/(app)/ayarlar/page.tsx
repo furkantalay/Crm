@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const goalMonth = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }).slice(0, 7);
   const nextMonth = (() => { const [y, m] = goalMonth.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; })();
-  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }, { data: goalSellers }, { data: sGoals }] = await Promise.all([
+  const [{ data: company }, { data: lookups }, { data: webformUrl }, { data: products }, { data: webOrderUrl }, { data: goalSellers }, { data: sGoals }, { data: igUrl }] = await Promise.all([
     supabase.from("companies").select("name, default_logout_minutes, settings").single(),
     supabase.from("lookups").select("id, category, label, sort_order, is_active, is_won").order("sort_order"),
     me.role === "admin" ? supabase.rpc("webform_url") : Promise.resolve({ data: null }),
@@ -23,6 +23,7 @@ export default async function SettingsPage() {
     me.role === "admin" ? supabase.rpc("web_order_url") : Promise.resolve({ data: null }),
     supabase.from("profiles").select("id, full_name").eq("role", "satisci").eq("is_active", true).neq("full_name", "WEB").order("full_name"),
     supabase.from("seller_goals").select("user_id, month, amount").in("month", [`${goalMonth}-01`, `${nextMonth}-01`]),
+    me.role === "admin" ? supabase.rpc("instagram_url") : Promise.resolve({ data: null }),
   ]);
 
   return (
@@ -48,6 +49,19 @@ export default async function SettingsPage() {
             Form gelir gelmez CRM&apos;e data olarak düşer ve dağıtılır; aynı kişi Google Sheet&apos;ten de gelirse tekrar oluşmaz. Bağlantıyı kimseyle paylaşmayın.
           </p>
           <input readOnly value={String(webformUrl)} className="input font-mono text-xs" />
+        </div>
+      )}
+
+      {me.role === "admin" && igUrl && (
+        <div className="card">
+          <h2 className="mb-1 text-lg font-semibold">📸 Instagram otomatik cevap bağlantısı (ManyChat)</h2>
+          <p className="mb-2 text-sm text-slate-600">
+            ManyChat → akış içinde <b>Action → External Request</b>, yöntem <b>POST</b>, adres aşağıdaki bağlantı. Body (JSON):
+            {" "}<code className="text-xs">{`{"sub":"{{user_id}}","name":"{{full_name}}","username":"{{ig_username}}","text":"{{last_input_text}}","kind":"dm"}`}</code>
+            {" "}— yorum akışında <code className="text-xs">&quot;kind&quot;:&quot;comment&quot;</code>. Response mapping: <code className="text-xs">$.reply</code> → ai_reply, <code className="text-xs">$.public_reply</code> → ai_public.
+            Bağlantıyı kimseyle paylaşmayın.
+          </p>
+          <input readOnly value={String(igUrl)} className="input font-mono text-xs" />
         </div>
       )}
 

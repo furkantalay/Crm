@@ -1,0 +1,1 @@
+-- instagram_url(): admin için ManyChat External Request adresi (token içerir). (Canlıya MCP ile uygulandı.)

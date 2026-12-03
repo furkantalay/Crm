@@ -1,0 +1,1 @@
+-- Yapay zekâ reklam koçu: coach_accounts / coach_reports / coach_messages, sync_control 'coach_cron', pilot hesap (895407503238706). (Canlıya MCP ile uygulandı.)

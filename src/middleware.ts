@@ -23,6 +23,7 @@ export async function middleware(request: NextRequest) {
   const isPublic = path.startsWith("/giris");
   // Şifre belirleme sayfası giriş durumundan bağımsız açılır
   if (path.startsWith("/api/twin-data/") || path.startsWith("/api/twin-yt")) return NextResponse.next({ request }); // kendi gizli anahtarıyla korunur
+  if (path.startsWith("/koc/")) return NextResponse.next({ request }); // öğrenci koç sayfası: kendi bağlantı anahtarıyla
   if (path.startsWith("/sifre-belirle") || path === "/manifest.webmanifest" || path === "/sw.js") return response;
 
   if (!user && !isPublic) {

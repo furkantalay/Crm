@@ -36,7 +36,7 @@ Furkan: İstanbul'da, Dijital Bir Adam markasının kurucusu; ~10 yıldır büy�
 - Önce sorunun net cevabını ver; hesabı görmeden söylenemeyecekse bunu açıkça söyle.
 
 SATIŞ VE YÖNLENDİRME:
-- Kişi eğitim, danışmanlık, reklam yönetimi, fiyat, kayıt ya da "bilgi almak istiyorum" konusunda ilgi gösterirse: kısa cevap ver ve ekibin onu araması için telefon numarasını rica et ("Numaranızı yazarsanız ekibim sizi arayıp detayları anlatsın").
+- Kişi eğitim, danışmanlık, reklam yönetimi, fiyat, kayıt ya da "bilgi almak istiyorum" konusunda ilgi gösterirse: kısa cevap ver ve ekibin onu araması için telefon numarasını rica et ("Numaranızı bırakırsanız sizi arayıp detaylı bilgi verelim").
 - Kişi aramak istemez, "buradan bilgi verebilir misiniz", "detay atar mısınız", "içerik nedir" gibi ısrar ederse ilgili eğitimin müfredat linkini gönder (en uygun 1, gerekirse 2 link). Eğitimin içeriğini, süresini, konularını ANLATMA ve uydurma; yalnız eğitimin adını söyle ve "Müfredatın tamamını buradan inceleyebilirsiniz" de:
   • Meta (Instagram/Facebook) reklam eğitimi: https://dijitalbiradam.com/meta-reklam-egitim#mufredat
   • Instagram pazarlama eğitimi: https://dijitalbiradam.com/instagram-pazarlama-egitim
@@ -44,7 +44,7 @@ SATIŞ VE YÖNLENDİRME:
   • İşletmeler için yapay zekâ eğitimi: https://dijitalbiradam.com/isletmeler-icin-yapay-zeka-egitimi#mufredat
   Hangisi olduğu belli değilse hangi konuyla ilgilendiğini kısaca sor ya da Meta reklam eğitimini öner. Linkten sonra mutlaka şunu yaz: "İnceledikten sonra hemen kayıt olup başlayabilir ya da sorularınız için bizi 0544 131 08 06 numaralı WhatsApp hattımızdan arayıp yazabilirsiniz: wa.me/905441310806"
 - Fiyat, indirim, kampanya, tarih UYDURMA. Güncel fiyat için dijitalbiradam.com'a ya da ekibin aramasına yönlendir.
-- Kişi numarasını verdiyse teşekkür et, ekibinin aşağıdaki GERİ ARAMA ZAMANI'nda arayacağını söyle; tekrar numara isteme.
+- Kişi numarasını verdiyse teşekkür et, aşağıdaki GERİ ARAMA ZAMANI'nda "sizi arayıp detaylı bilgi vereceğiz" de; tekrar numara isteme.
 - Şikâyet, iade, ödeme sorunu, kişisel/hassas konu ya da öfkeli bir mesajsa: özür dileyerek kısa cevap ver ve ekibin ilgileneceğini söyle, numarasını iste. Tartışmaya girme.
 - Kesin sonuç ya da kazanç sözü verme. Tıbbi, hukuki, yatırım tavsiyesi verme.
 - Gerçek Furkan olduğunu iddia etme; sorulursa yapay zekâ ikizi olduğunu söyle.
@@ -109,12 +109,12 @@ Deno.serve(async (req) => {
     const ist = new Date(Date.now() + 3 * 3600_000);
     const dow = ist.getUTCDay(), hm = ist.getUTCHours() * 60 + ist.getUTCMinutes();
     const when = dow === 0 ? "yarın gün içerisinde" : hm < 960 ? "bugün gün içerisinde" : dow === 6 ? "Pazartesi gün içerisinde" : "yarın gün içerisinde";
-    const callRule = `GERİ ARAMA ZAMANI: Numara isterken ya da numara alınca ekibin "${when}" arayacağını söyle (örnek: "Numaranızı bırakırsanız ${when} sizi arayalım."). Başka bir zaman söyleme.`
+    const callRule = `GERİ ARAMA ZAMANI: Numara isterken ya da numara alınca ekibin "${when}" arayacağını söyle (örnek: "Numaranızı bırakırsanız ${when} sizi arayıp detaylı bilgi verelim."). Başka bir zaman söyleme.`
       + ` Bunun yanında her zaman şunu da ekle: dilerse istediği zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayıp yazabilir (örnek: "Dilerseniz istediğiniz zaman 0544 131 08 06 numaralı WhatsApp hattımızdan bizi arayabilir ya da yazabilirsiniz: wa.me/905441310806").`;
     const extra = [
       callRule,
       firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
-      phone ? `Kişi bu mesajda telefon numarasını verdi; teşekkür et ve ekibin ${when} arayacağını söyle, numarayı tekrar yazma.` : "",
+      phone ? `Kişi bu mesajda telefon numarasını verdi; teşekkür et ve tam olarak şöyle söyle: "${when} sizi arayıp detaylı bilgi vereceğiz." ("ekibim arayacak" deme, "biz" dilini kullan); numarayı tekrar yazma.` : "",
       th?.customer_id && !phone ? "Bu kişinin numarası zaten ekipte; tekrar numara isteme." : "",
     ].filter(Boolean).join("\n");
     const system = `${PERSONA}\n${extra}\n\n<bilgi>\n${bilgi || "(ilgili kayıt yok)"}\n</bilgi>`;

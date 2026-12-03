@@ -84,14 +84,15 @@ Deno.serve(async (req) => {
     }
 
     if (body.kind === "chat") {
-      const [m] = await db(`chat_messages?id=eq.${id}&select=room_id,user_id,body,sender:profiles!user_id(full_name),room:chat_rooms(kind,name)`);
+      const [m] = await db(`chat_messages?id=eq.${id}&select=room_id,user_id,body,image_path,sender:profiles!user_id(full_name),room:chat_rooms(kind,name)`);
       if (!m) return json({ skipped: true });
       const members = await db(`chat_members?room_id=eq.${m.room_id}&user_id=neq.${m.user_id}&select=user_id`);
       const sender = m.sender?.full_name ?? "Mesaj";
       const isDm = m.room?.kind === "dm";
+      const text = m.image_path ? `📷 ${m.body || "Görsel"}` : m.body;
       return json(await sendTo(members.map((x: { user_id: string }) => x.user_id), {
         title: isDm ? `💬 ${sender}` : `💬 ${m.room?.name ?? "Grup"}`,
-        body: isDm ? m.body : `${sender}: ${m.body}`,
+        body: isDm ? text : `${sender}: ${text}`,
         url: `/mesajlar?oda=${m.room_id}`, tag: `room${m.room_id}`,
       }));
     }

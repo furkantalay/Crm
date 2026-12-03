@@ -44,7 +44,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SP }) {
   let msgs: Msg[] = []; let names: Record<string, string> = {}; let customers: Record<number, string> = {}; let members: { user_id: string }[] = [];
   if (roomId) {
     const [{ data: m }, { data: mem }] = await Promise.all([
-      supabase.from("chat_messages").select("id, user_id, body, customer_id, created_at").eq("room_id", roomId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("chat_messages").select("id, user_id, body, customer_id, image_path, created_at").eq("room_id", roomId).order("created_at", { ascending: false }).limit(200),
       supabase.from("chat_members").select("user_id").eq("room_id", roomId),
     ]);
     msgs = ((m ?? []) as Msg[]).reverse();

@@ -4,7 +4,27 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
-export type Msg = { id: number; user_id: string; body: string; customer_id: number | null; created_at: string };
+export type Msg = { id: number; user_id: string; body: string; customer_id: number | null; image_path: string | null; created_at: string };
+
+const COLS = "id, user_id, body, customer_id, image_path, created_at";
+
+/** Büyük fotoğrafları gönderimden önce küçültür (en uzun kenar 1600 px, JPEG). GIF olduğu gibi kalır. */
+async function shrink(file: File): Promise<{ blob: Blob; ext: string; type: string }> {
+  if (file.type === "image/gif") return { blob: file, ext: "gif", type: file.type };
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1_500_000 && ["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      return { blob: file, ext: file.type.split("/")[1].replace("jpeg", "jpg"), type: file.type };
+    }
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.85));
+    if (blob) return { blob, ext: "jpg", type: "image/jpeg" };
+  } catch { /* tarayıcı çözemediyse (ör. HEIC) aşağıda olduğu gibi denenir */ }
+  return { blob: file, ext: (file.name.split(".").pop() || "jpg").toLowerCase(), type: file.type || "image/jpeg" };
+}
 
 const time = (v: string) => {
   const d = new Date(v);
@@ -20,6 +40,10 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const fileInput = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const supabase = useRef(createClient()).current;
   // Diğer üyelerin en son okuduğu an (okundu bilgisi)
@@ -33,6 +57,28 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   const markRead = () => { supabase.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("room_id", roomId).eq("user_id", meId).then(() => undefined); };
 
   useEffect(() => { setMsgs(initial); }, [initial]);
+  // Görseller gizli kovada: görünür mesajlar için 1 saatlik imzalı bağlantı al
+  useEffect(() => {
+    const need = [...new Set(msgs.map((m) => m.image_path).filter((p): p is string => !!p && !urls[p]))];
+    if (!need.length) return;
+    supabase.storage.from("chat").createSignedUrls(need, 3600).then(({ data }) => {
+      const fresh = Object.fromEntries((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl as string]));
+      if (Object.keys(fresh).length) setUrls((u) => ({ ...u, ...fresh }));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [msgs]);
+  const pick = (f: File | null | undefined) => {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { setErr("Yalnız görsel gönderilebilir."); return; }
+    if (f.size > 25_000_000) { setErr("Görsel çok büyük (en fazla 25 MB)."); return; }
+    setErr(null); setFile(f);
+    setPreview((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(f); });
+  };
+  const clearFile = () => {
+    setFile(null);
+    setPreview((old) => { if (old) URL.revokeObjectURL(old); return null; });
+    if (fileInput.current) fileInput.current.value = "";
+  };
   // yalnız mesaj kutusunu kaydır; sayfanın kendisi zıplamasın (mobil)
   useEffect(() => { const el = bottom.current?.parentElement; if (el) el.scrollTop = el.scrollHeight; }, [msgs.length]);
 
@@ -51,7 +97,7 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
       if (live) return;
       loadReads();
       const last = msgs[msgs.length - 1]?.created_at ?? "1970-01-01";
-      const { data } = await supabase.from("chat_messages").select("id, user_id, body, customer_id, created_at")
+      const { data } = await supabase.from("chat_messages").select(COLS)
         .eq("room_id", roomId).gt("created_at", last).order("created_at");
       (data ?? []).forEach((m) => add(m as Msg));
     }, 8000);
@@ -62,13 +108,21 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const body = text.trim();
-    if (!body || sending) return;
+    if ((!body && !file) || sending) return;
     setSending(true); setErr(null);
-    const { data, error } = await supabase.from("chat_messages").insert({ room_id: roomId, company_id: companyId, user_id: meId, body })
-      .select("id, user_id, body, customer_id, created_at").single();
+    let image_path: string | null = null;
+    if (file) {
+      const img = await shrink(file);
+      const path = `${companyId}/${roomId}/${crypto.randomUUID()}.${img.ext}`;
+      const up = await supabase.storage.from("chat").upload(path, img.blob, { contentType: img.type, upsert: false });
+      if (up.error) { setSending(false); setErr("Görsel yüklenemedi: " + up.error.message); return; }
+      image_path = path;
+    }
+    const { data, error } = await supabase.from("chat_messages").insert({ room_id: roomId, company_id: companyId, user_id: meId, body, image_path })
+      .select(COLS).single();
     setSending(false);
     if (error) { setErr("Gönderilemedi: " + error.message); return; }
-    setText(""); if (data) add(data as Msg);
+    setText(""); clearFile(); if (data) add(data as Msg);
   };
 
   return (
@@ -82,7 +136,13 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${mine ? "bg-blue-600 text-white" : "bg-white"}`}>
                 {showName && <div className="mb-0.5 text-xs font-semibold text-blue-700">{names[m.user_id] ?? "?"}</div>}
-                <div className="whitespace-pre-wrap break-words">{m.body}</div>
+                {m.image_path && (urls[m.image_path]
+                  ? <a href={urls[m.image_path]} target="_blank" rel="noreferrer" className="mb-1 block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={urls[m.image_path]} alt="Gönderilen görsel" loading="lazy" className="max-h-72 max-w-full rounded-lg object-contain" />
+                    </a>
+                  : <div className={`mb-1 flex h-40 w-56 max-w-full items-center justify-center rounded-lg text-xs ${mine ? "bg-white/20" : "bg-slate-100 text-slate-500"}`}>📷 Görsel yükleniyor…</div>)}
+                {m.body && <div className="whitespace-pre-wrap break-words">{m.body}</div>}
                 {m.customer_id && (
                   <Link href={`/datalar/${m.customer_id}`} className={`mt-1 block rounded-lg px-2 py-1 text-xs font-medium ${mine ? "bg-white/20 text-white" : "bg-slate-100 text-blue-700"}`}>
                     📎 {customers[m.customer_id] ?? `Data #${m.customer_id}`} →
@@ -108,11 +168,25 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
         <div ref={bottom} />
       </div>
       {canWrite ? (
-        <form onSubmit={send} className="flex gap-2 border-t border-slate-200 bg-white p-3">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder="Mesaj yazın…"
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); } }}
-                    className="input flex-1 resize-none" maxLength={4000} />
-          <button className="btn" disabled={sending || !text.trim()}>Gönder</button>
+        <form onSubmit={send} className="border-t border-slate-200 bg-white p-3">
+          {preview && (
+            <div className="relative mb-2 inline-block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="Gönderilecek görsel" className="max-h-32 rounded-lg border border-slate-200 object-contain" />
+              <button type="button" onClick={clearFile} title="Görseli kaldır"
+                      className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-slate-800 text-xs text-white shadow">✕</button>
+            </div>
+          )}
+          <div className="flex gap-2">
+            <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={sending} title="Görsel ekle"
+                    className="rounded-lg border border-slate-300 px-3 text-lg hover:bg-slate-50">📷</button>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={file ? "Açıklama ekleyin (isteğe bağlı)…" : "Mesaj yazın…"}
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); } }}
+                      onPaste={(e) => { const f = [...e.clipboardData.items].find((i) => i.type.startsWith("image/"))?.getAsFile(); if (f) { e.preventDefault(); pick(f); } }}
+                      className="input flex-1 resize-none" maxLength={4000} />
+            <button className="btn" disabled={sending || (!text.trim() && !file)}>{sending && file ? "Yükleniyor…" : "Gönder"}</button>
+          </div>
         </form>
       ) : <p className="border-t border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-500">Bu kanala yalnız admin ve yöneticiler yazabilir.</p>}
       {err && <p className="px-3 pb-2 text-xs text-red-700">{err}</p>}

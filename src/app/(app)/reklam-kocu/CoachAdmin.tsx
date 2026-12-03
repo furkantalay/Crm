@@ -44,11 +44,19 @@ export default function CoachAdmin({ accounts }: { accounts: Acc[] }) {
     if (error) { setErr(error.message); return; }
     setForm({ name: "", act: "", note: "" }); router.refresh();
   };
+  const [guideCopied, setGuideCopied] = useState(false);
   const toggle = async (a: Acc) => { await sb.from("coach_accounts").update({ active: !a.active }).eq("id", a.id); router.refresh(); };
   const link = (a: Acc) => `${typeof window !== "undefined" ? window.location.origin : ""}/koc/${a.link_token}`;
 
   return (
     <div className="space-y-4">
+      <div className="card flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm text-slate-700">📘 <b>Bağlantı rehberi</b> — öğrenciye gönderin, reklam hesabını 2 dakikada koça bağlasın.</div>
+        <div className="flex gap-2">
+          <a className="btn-light" href="/koc/baglan" target="_blank" rel="noreferrer">👁 Aç</a>
+          <button className="btn-light" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/koc/baglan`); setGuideCopied(true); }}>{guideCopied ? "✓ Kopyalandı" : "🔗 Linki kopyala"}</button>
+        </div>
+      </div>
       {accounts.map((a) => (
         <div key={a.id} className={`card ${a.active ? "" : "opacity-60"}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">

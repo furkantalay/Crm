@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getLookups, getSellers } from "@/lib/data";
 import { date } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
+import SelectAll from "@/components/SelectAll";
 import { distributePool } from "./actions";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -100,9 +101,14 @@ export default async function PoolPage({ searchParams }: { searchParams: SP }) {
         </div>
 
         <div className="card overflow-x-auto">
+          {rows.length > 0 && (
+            <div className="mb-2 text-sm">
+              <SelectAll name="id" label="Bu sayfadakilerin tümünü seç" />
+            </div>
+          )}
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-slate-500">
-              <tr><th></th><th>Ad</th><th>Kaynak / önceki</th><th>Data tipi</th><th>Son durum</th><th>Başvuru</th><th>Son işlem</th><th>Puan</th><th>Son not</th></tr>
+              <tr><th className="py-1">{rows.length > 0 && <SelectAll name="id" />}</th><th>Ad</th><th>Kaynak / önceki</th><th>Data tipi</th><th>Son durum</th><th>Başvuru</th><th>Son işlem</th><th>Puan</th><th>Son not</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (

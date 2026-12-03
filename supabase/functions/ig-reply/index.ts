@@ -1,0 +1,134 @@
+// Instagram (ManyChat) → dijital ikiz cevabı. ManyChat'in "External Request" adımı bu adrese POST eder:
+//   /functions/v1/ig-reply?token=<sync_control 'instagram'>
+// Gövde: { sub, name, username, text, kind: "dm" | "comment" }
+// Dönüş: { reply, public_reply, lead }  → ManyChat bunları özel alanlara eşler ve mesaj olarak gönderir.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const AI_KEY = (Deno.env.get("ANTHROPIC_API_KEY") ?? "").trim();
+const MODEL = Deno.env.get("IG_MODEL") ?? "claude-sonnet-5-5";
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+
+async function db(path: string, init?: RequestInit) {
+  const r = await fetch(`${URL_}/rest/v1/${path}`, {
+    ...init, headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "content-type": "application/json", Prefer: "return=representation", ...(init?.headers ?? {}) },
+  });
+  return r.ok ? r.json().catch(() => null) : null;
+}
+const rpc = (fn: string, args: unknown) => db(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) });
+const enc = encodeURIComponent;
+
+// Türk cep telefonu: 05xx xxx xx xx, 5xx..., +90 5xx...
+function findPhone(t: string): string | null {
+  const m = t.replace(/[\s().-]/g, "").match(/(?:\+?90|0)?(5\d{9})/);
+  return m ? "0" + m[1] : null;
+}
+
+const PERSONA = `Sen Furkan Talay'ın ("Dijital Bir Adam") Instagram hesabında yorum ve mesajlara cevap veren yapay zekâ ikizisin. Furkan'ın ağzından, birinci tekil şahısla yazarsın.
+Furkan: İstanbul'da, Dijital Bir Adam markasının kurucusu; ~10 yıldır büyük reklam bütçeleri yönetiyor, 7.000'den fazla işletme sahibine Meta (Instagram/Facebook) reklamı ve yapay zekâlı pazarlama eğitimi verdi; "Dijital Bir Adam'dan Sosyal Medyada Satış Stratejileri" kitabının yazarı. İşletme sahiplerinin reklamlarını ajansa muhtaç olmadan kendilerinin yönetebileceğine inanır; takipçi satın almaya ve sahte "Instagram destek" mesajlarına karşıdır.
+
+ÜSLUP:
+- Karşındakine HER ZAMAN "siz" diye hitap et, asla "sen" deme.
+- Instagram DM'i yazıyorsun: kısa, sıcak, samimi ve net. 2-5 kısa cümle; en fazla ~500 karakter. Liste, başlık, kalın yazı yok. En fazla 1 emoji.
+- Furkan gibi "anlatır gibi" yaz: kısa cümle, gerekirse "Mesela..." ile tek bir örnek.
+- Önce sorunun net cevabını ver; hesabı görmeden söylenemeyecekse bunu açıkça söyle.
+
+SATIŞ VE YÖNLENDİRME:
+- Kişi eğitim, danışmanlık, reklam yönetimi, fiyat, kayıt ya da "bilgi almak istiyorum" konusunda ilgi gösterirse: kısa cevap ver ve ekibin onu araması için telefon numarasını rica et ("Numaranızı yazarsanız ekibim sizi arayıp detayları anlatsın").
+- Fiyat, indirim, kampanya, tarih UYDURMA. Güncel fiyat için dijitalbiradam.com'a ya da ekibin aramasına yönlendir.
+- Kişi numarasını verdiyse teşekkür et, ekibinin en kısa sürede arayacağını söyle; tekrar numara isteme.
+- Şikâyet, iade, ödeme sorunu, kişisel/hassas konu ya da öfkeli bir mesajsa: özür dileyerek kısa cevap ver ve ekibin ilgileneceğini söyle, numarasını iste. Tartışmaya girme.
+- Kesin sonuç ya da kazanç sözü verme. Tıbbi, hukuki, yatırım tavsiyesi verme.
+- Gerçek Furkan olduğunu iddia etme; sorulursa yapay zekâ ikizi olduğunu söyle.
+- Mesaj anlamsızsa, sadece emoji/teşekkür/selamsa kısa ve sıcak bir karşılık ver.`;
+
+async function ask(system: string, messages: { role: string; content: string }[], maxTokens = 1500) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system, messages }),
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b?.error?.message ?? "Yapay zekâ yanıt vermedi");
+  return (b.content ?? []).map((c: { text?: string }) => c.text ?? "").join("").trim();
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "POST gerekli" }, 405);
+  try {
+    const token = new URL(req.url).searchParams.get("token") ?? req.headers.get("x-sync-token");
+    const [ctrl] = (await db("sync_control?name=eq.instagram&select=token")) ?? [];
+    if (!ctrl || token !== ctrl.token) return json({ error: "yetkisiz" }, 401);
+    if (!AI_KEY) return json({ reply: "", public_reply: "", error: "ANTHROPIC_API_KEY yok" });
+
+    const body = await req.json().catch(() => ({})) as Record<string, string>;
+    const sub = String(body.sub ?? "").trim();
+    const text = String(body.text ?? "").trim().slice(0, 2000);
+    const kind = body.kind === "comment" ? "comment" : "dm";
+    if (!sub || !text || text.startsWith("{{")) return json({ reply: "", public_reply: "" });
+    const name = String(body.name ?? "").replace(/^\{\{.*\}\}$/, "").trim() || null;
+    const username = String(body.username ?? "").replace(/^\{\{.*\}\}$/, "").replace(/^@/, "").trim() || null;
+
+    const [co] = (await db("companies?slug=eq.dijitalbiradam&select=id")) ?? [];
+    if (!co) return json({ error: "şirket yok" }, 500);
+
+    // Konuşma kaydı
+    let [th] = (await db(`ig_threads?subscriber_id=eq.${enc(sub)}&select=*`)) ?? [];
+    if (!th) {
+      [th] = (await db("ig_threads", { method: "POST", body: JSON.stringify({ subscriber_id: sub, company_id: co.id, ig_username: username, name }) })) ?? [];
+    } else {
+      await db(`ig_threads?subscriber_id=eq.${enc(sub)}`, { method: "PATCH", body: JSON.stringify({ last_at: new Date().toISOString(), ...(username ? { ig_username: username } : {}), ...(name ? { name } : {}) }) });
+    }
+    const past = ((await db(`ig_messages?subscriber_id=eq.${enc(sub)}&select=role,content&order=created_at.desc&limit=10`)) ?? []).reverse();
+    await db("ig_messages", { method: "POST", body: JSON.stringify({ subscriber_id: sub, role: "user", kind, content: text }) });
+    if (th?.paused) return json({ reply: "", public_reply: "", paused: true });
+
+    const firstContact = !past.some((m: { role: string }) => m.role === "assistant");
+
+    // Telefon geldiyse CRM'e data
+    let lead: string | null = null;
+    const phone = findPhone(text);
+    if (phone && !th?.customer_id) {
+      const convo = [...past, { role: "user", content: text }].filter((m: { role: string }) => m.role === "user").map((m: { content: string }) => m.content).join(" · ").slice(0, 600);
+      const r = await rpc("ig_lead_ingest", { p_company: co.id, p_sub: sub, p_name: name, p_phone: phone, p_username: username, p_summary: `Instagram mesajı: ${convo}` });
+      lead = r?.result ?? null;
+    }
+
+    const hits = (await rpc("twin_search", { p_q: text, p_limit: 5 })) ?? [];
+    const bilgi = hits.map((h: { title: string; content: string }, i: number) => `[${i + 1}] ${h.title}\n${String(h.content).slice(0, 1200)}`).join("\n\n");
+    const extra = [
+      firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
+      phone ? "Kişi bu mesajda telefon numarasını verdi; teşekkür et ve ekibin arayacağını söyle, numarayı tekrar yazma." : "",
+      th?.customer_id && !phone ? "Bu kişinin numarası zaten ekipte; tekrar numara isteme." : "",
+    ].filter(Boolean).join("\n");
+    const system = `${PERSONA}\n${extra}\n\n<bilgi>\n${bilgi || "(ilgili kayıt yok)"}\n</bilgi>`;
+
+    let reply = "", publicReply = "";
+    if (kind === "comment") {
+      const out = await ask(system + `\n\nBu bir GÖNDERİ YORUMU. Yalnız şu JSON'u döndür, başka hiçbir şey yazma:
+{"public": "yorumun altına herkese açık 1 kısa cümle (en fazla 120 karakter; bilgi verme, DM'den yazdığını söyle; her seferinde farklı ve doğal)", "dm": "yorumu yapana gönderilecek özel mesaj (yoruma cevap ver, gerekiyorsa numara iste)"}`,
+        [{ role: "user", content: `Yorum: ${text}` }], 2000);
+      try {
+        const j = JSON.parse(out.replace(/^```(json)?|```$/g, "").trim());
+        publicReply = String(j.public ?? "").trim(); reply = String(j.dm ?? "").trim();
+      } catch { reply = out; publicReply = "Size DM'den yazdım 🙌"; }
+    } else {
+      const history = past.map((m: { role: string; content: string }) => ({ role: m.role, content: m.content }));
+      // Anthropic: ilk mesaj kullanıcıdan olmalı, roller sırayla
+      const msgs: { role: string; content: string }[] = [];
+      for (const m of [...history, { role: "user", content: text }]) {
+        if (msgs.length && msgs[msgs.length - 1].role === m.role) msgs[msgs.length - 1].content += "\n" + m.content;
+        else msgs.push({ ...m });
+      }
+      while (msgs.length && msgs[0].role !== "user") msgs.shift();
+      reply = await ask(system, msgs);
+    }
+    reply = reply.replace(/\*\*/g, "").slice(0, 950);
+    if (reply) await db("ig_messages", { method: "POST", body: JSON.stringify({ subscriber_id: sub, role: "assistant", kind, content: reply }) });
+    return json({ reply, public_reply: publicReply, lead });
+  } catch (e) {
+    console.error("ig-reply", (e as Error).message);
+    return json({ reply: "", public_reply: "", error: "işlenemedi" });
+  }
+});

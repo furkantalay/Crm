@@ -1,0 +1,1 @@
+-- ig_threads / ig_messages, lookups 'Instagram DM', sync_control 'instagram', ig_lead_ingest(). (Canlıya MCP ile uygulandı.)

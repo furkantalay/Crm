@@ -1,0 +1,1 @@
+-- Mesajlarda fotoğraf: chat_messages.image_path, özel 'chat' deposu (10 MB, resim), oda üyeliğine göre storage izinleri. (Canlıya MCP ile uygulandı.)

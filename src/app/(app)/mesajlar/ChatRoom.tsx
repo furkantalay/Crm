@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
-export type Msg = { id: number; user_id: string; body: string; customer_id: number | null; created_at: string; image_path?: string | null };
+export type Msg = { id: number; user_id: string; body: string; customer_id: number | null; created_at: string; image_path?: string | null; deleted_at?: string | null };
 
 const PHOTO = "📷 Fotoğraf";
 
@@ -27,8 +27,8 @@ const time = (v: string) => {
   return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...(sameDay ? {} : { day: "2-digit", month: "2-digit" }), hour: "2-digit", minute: "2-digit" }).format(d);
 };
 
-export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, names, customers, kind }: {
-  roomId: number; companyId: string; meId: string; canWrite: boolean; initial: Msg[];
+export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, names, customers, kind, canDelete = false }: {
+  roomId: number; companyId: string; meId: string; canWrite: boolean; initial: Msg[]; canDelete?: boolean;
   names: Record<string, string>; customers: Record<number, string>; kind: string;
 }) {
   const [msgs, setMsgs] = useState<Msg[]>(initial);
@@ -65,6 +65,16 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
   };
   const clearPick = () => { setPending(null); if (preview) URL.revokeObjectURL(preview); setPreview(null); if (fileRef.current) fileRef.current.value = ""; };
 
+  const remove = async (m: Msg) => {
+    if (!confirmDel(m)) return;
+    const { data: path, error } = await supabase.rpc("chat_delete_message", { p_id: m.id });
+    if (error) { setErr("Silinemedi: " + error.message); return; }
+    if (path) await supabase.storage.from("chat").remove([path as string]);
+    setMsgs((list) => list.map((x) => (x.id === m.id ? { ...x, body: "🚫 Bu mesaj silindi", image_path: null, customer_id: null, deleted_at: new Date().toISOString() } : x)));
+  };
+  const [askDel, setAskDel] = useState<number | null>(null);
+  const confirmDel = (m: Msg) => { if (askDel === m.id) { setAskDel(null); return true; } setAskDel(m.id); setTimeout(() => setAskDel((v) => (v === m.id ? null : v)), 4000); return false; };
+
   const add = (m: Msg) => setMsgs((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
   const markRead = () => { supabase.from("chat_members").update({ last_read_at: new Date().toISOString() }).eq("room_id", roomId).eq("user_id", meId).then(() => undefined); };
 
@@ -79,6 +89,8 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
     const ch = supabase.channel(`room-${roomId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages", filter: `room_id=eq.${roomId}` },
         (p) => { add(p.new as Msg); if (document.visibilityState === "visible") markRead(); })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_messages", filter: `room_id=eq.${roomId}` },
+        (p) => { const u = p.new as Msg; setMsgs((list) => list.map((x) => (x.id === u.id ? { ...x, ...u } : x))); })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_members", filter: `room_id=eq.${roomId}` },
         (p) => { const r = p.new as { user_id: string; last_read_at: string }; if (r.user_id !== meId) setReads((x) => ({ ...x, [r.user_id]: r.last_read_at })); })
       .subscribe((status) => { live = status === "SUBSCRIBED"; });
@@ -87,7 +99,7 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
       if (live) return;
       loadReads();
       const last = msgs[msgs.length - 1]?.created_at ?? "1970-01-01";
-      const { data } = await supabase.from("chat_messages").select("id, user_id, body, customer_id, created_at, image_path")
+      const { data } = await supabase.from("chat_messages").select("id, user_id, body, customer_id, created_at, image_path, deleted_at")
         .eq("room_id", roomId).gt("created_at", last).order("created_at");
       (data ?? []).forEach((m) => add(m as Msg));
     }, 8000);
@@ -110,7 +122,7 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
     }
     const { data, error } = await supabase.from("chat_messages")
       .insert({ room_id: roomId, company_id: companyId, user_id: meId, body: caption || PHOTO, image_path })
-      .select("id, user_id, body, customer_id, created_at, image_path").single();
+      .select("id, user_id, body, customer_id, created_at, image_path, deleted_at").single();
     setSending(false);
     if (error) { setErr("Gönderilemedi: " + error.message); return; }
     setText(""); clearPick(); if (data) add(data as Msg);
@@ -125,7 +137,12 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
           const showName = !mine && kind !== "dm" && msgs[i - 1]?.user_id !== m.user_id;
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${mine ? "bg-blue-600 text-white" : "bg-white"}`}>
+              <div className={`group relative max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${m.deleted_at ? (mine ? "bg-blue-300 italic text-white" : "bg-slate-100 italic text-slate-500") : mine ? "bg-blue-600 text-white" : "bg-white"}`}>
+                {mine && canDelete && !m.deleted_at && (
+                  <button type="button" onClick={() => remove(m)}
+                          className={`absolute -left-2 -top-2 rounded-full border px-1.5 text-[11px] shadow-sm ${askDel === m.id ? "border-red-600 bg-red-600 text-white opacity-100" : "border-slate-200 bg-white text-slate-500 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"}`}
+                          title="Mesajı sil">{askDel === m.id ? "Silinsin mi? ✓" : "🗑"}</button>
+                )}
                 {showName && <div className="mb-0.5 text-xs font-semibold text-blue-700">{names[m.user_id] ?? "?"}</div>}
                 {m.image_path && (
                   urls[m.image_path]

@@ -1,0 +1,1 @@
+-- chat_messages.deleted_at + chat_delete_message(): admin kendi mesajını siler ("Bu mesaj silindi"); 'chat' deposunda sahibi dosyasını silebilir. (Canlıya MCP ile uygulandı.)

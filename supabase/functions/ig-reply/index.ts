@@ -97,15 +97,13 @@ Deno.serve(async (req) => {
 
     const hits = (await rpc("twin_search", { p_q: text, p_limit: 5 })) ?? [];
     const bilgi = hits.map((h: { title: string; content: string }, i: number) => `[${i + 1}] ${h.title}\n${String(h.content).slice(0, 1200)}`).join("\n\n");
-    // Mesai: Pzt–Cmt 10:00–17:00 (İstanbul). Geri arama zamanı:
+    // Bizim geri arama zamanımız (0544 hattı her zaman verilir):
     //  Pzt–Cmt 16:00'dan önce → "bugün gün içerisinde"; Pzt–Cuma 16:00 sonrası ve Pazar → "yarın gün içerisinde"; Cumartesi 16:00 sonrası → "Pazartesi gün içerisinde"
     const ist = new Date(Date.now() + 3 * 3600_000);
     const dow = ist.getUTCDay(), hm = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-    const mesai = dow !== 0 && hm >= 600 && hm < 1020;
     const when = dow === 0 ? "yarın gün içerisinde" : hm < 960 ? "bugün gün içerisinde" : dow === 6 ? "Pazartesi gün içerisinde" : "yarın gün içerisinde";
     const callRule = `GERİ ARAMA ZAMANI: Numara isterken ya da numara alınca ekibin "${when}" arayacağını söyle (örnek: "Numaranızı bırakırsanız ${when} sizi arayalım."). Başka bir zaman söyleme.`
-      + (mesai ? ` Ayrıca şu an mesai saati: dilerse 0544 131 08 06 numaralı telefondan da hemen detaylı bilgi alabileceğini ekle (örnek: "dilerseniz 0544 131 08 06 numaralı telefondan da hemen detaylı bilgi verelim").`
-               : " Şu an mesai dışı (mesai Pazartesi–Cumartesi 10:00–17:00): telefon hattını verme.");
+      + ` Bunun yanında her zaman şunu da ekle: dilerse istediği zaman 0544 131 08 06 numaralı telefondan bizi arayıp detaylı bilgi alabilir (örnek: "Dilerseniz istediğiniz zaman 0544 131 08 06 numaralı telefondan bizi arayabilirsiniz.").`;
     const extra = [
       callRule,
       firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",

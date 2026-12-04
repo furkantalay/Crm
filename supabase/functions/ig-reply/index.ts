@@ -1,6 +1,7 @@
 // Instagram (ManyChat) → dijital ikiz cevabı. ManyChat'in "External Request" adımı bu adrese POST eder:
 //   /functions/v1/ig-reply?token=<sync_control 'instagram'>
-// Gövde: { sub, name, username, text, kind: "dm" | "comment" }
+// Gövde: { sub, name, username, text, kind: "dm" | "comment", followers?, verified? }
+// Yüksek takipçili / mavi tikli hesap ya da işbirliği teklifi → Furkan'a anında bildirim (CRM + telefon; WA_ALERT_* varsa WhatsApp)
 // Dönüş: { reply, public_reply, lead }  → ManyChat bunları özel alanlara eşler ve mesaj olarak gönderir.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
@@ -18,6 +19,19 @@ async function db(path: string, init?: RequestInit) {
 }
 const rpc = (fn: string, args: unknown) => db(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) });
 const enc = encodeURIComponent;
+const ALERT_USER = "8a858291-258e-45d1-9dd9-2c02d05d93ad"; // Furkan
+
+// Furkan'a uyarı: CRM bildirimi (telefona push otomatik gider) + isteğe bağlı WhatsApp (CallMeBot)
+async function alertFurkan(companyId: string, title: string, body: string, link: string) {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const dup = (await db(`notifications?user_id=eq.${ALERT_USER}&link=eq.${enc(link)}&title=eq.${enc(title)}&created_at=gte.${enc(since)}&select=id&limit=1`)) ?? [];
+  if (dup.length) return;
+  await db("notifications", { method: "POST", body: JSON.stringify({ company_id: companyId, user_id: ALERT_USER, title, body, link, kind: "sistem", sticky: true }) });
+  const waPhone = (Deno.env.get("WA_ALERT_PHONE") ?? "").trim(), waKey = (Deno.env.get("WA_ALERT_KEY") ?? "").trim();
+  if (waPhone && waKey) {
+    await fetch(`https://api.callmebot.com/whatsapp.php?phone=${enc(waPhone)}&apikey=${enc(waKey)}&text=${enc(`${title}\n${body}\n${link}`)}`).catch(() => null);
+  }
+}
 
 // Türk cep telefonu: 05xx xxx xx xx, 5xx..., +90 5xx...
 function findPhone(t: string): string | null {
@@ -111,8 +125,10 @@ Deno.serve(async (req) => {
     if (!sub || !text || text.startsWith("{{")) return json({ reply: "", public_reply: "" });
     const name = String(body.name ?? "").replace(/^\{\{.*\}\}$/, "").trim() || null;
     const username = String(body.username ?? "").replace(/^\{\{.*\}\}$/, "").replace(/^@/, "").trim() || null;
+    const followers = Number(String(body.followers ?? "").replace(/[^\d]/g, "")) || 0;
+    const verified = /^(true|1|yes|evet)$/i.test(String(body.verified ?? "").trim());
 
-    const [co] = (await db("companies?slug=eq.dijitalbiradam&select=id,persona:settings->>ig_persona")) ?? [];
+    const [co] = (await db("companies?slug=eq.dijitalbiradam&select=id,persona:settings->>ig_persona,vip:settings->>ig_vip_followers")) ?? [];
     if (!co) return json({ error: "şirket yok" }, 500);
 
     // Konuşma kaydı
@@ -157,6 +173,7 @@ Deno.serve(async (req) => {
       firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
       phone ? `Kişi bu mesajda telefon numarasını verdi; teşekkür et ve tam olarak şöyle söyle: "${when} sizi arayıp detaylı bilgi vereceğiz." ("ekibim arayacak" deme, "biz" dilini kullan); numarayı tekrar yazma.` : "",
       th?.customer_id && !phone ? "Bu kişinin numarası zaten ekipte; tekrar numara isteme." : "",
+      "Mesaj bir işbirliği, sponsorluk, reklam/tanıtım teklifi, ortaklık, röportaj ya da davet ise cevabın EN SONUNA ayrı satırda [ISBIRLIGI] yaz (kişiye görünmez). Eğitim ya da reklam yönetimi hizmeti almak isteyen müşteri için yazma.",
     ].filter(Boolean).join("\n");
     // Kalıplar CRM'den (companies.settings.ig_persona) güncellenebilir; yoksa koddaki metin
     const system = `${(co.persona && String(co.persona).length > 200) ? co.persona : PERSONA}\n${extra}\n\n<bilgi>\n${bilgi || "(ilgili kayıt yok)"}\n</bilgi>`;
@@ -181,7 +198,19 @@ Deno.serve(async (req) => {
       while (msgs.length && msgs[0].role !== "user") msgs.shift();
       reply = await ask(system, msgs);
     }
+    const collab = /\[ISBIRLIGI\]/.test(reply);
+    reply = reply.replace(/[ \t]*\[ISBIRLIGI\][ \t]*/g, "").trim();
     if (/\[SESSIZ\]/.test(reply)) { reply = ""; publicReply = ""; }
+    // Önemli hesap / işbirliği uyarısı
+    const vipMin = Number((co as { vip?: string }).vip) || 10000;
+    const vip = verified || followers >= vipMin;
+    if (vip || collab) {
+      const who = `${name ?? "-"}${username ? ` (@${username})` : ""}`;
+      const tags = [verified ? "mavi tikli" : "", followers ? `${followers.toLocaleString("tr-TR")} takipçi` : ""].filter(Boolean).join(", ");
+      const title = collab ? `🤝 Instagram'dan işbirliği teklifi: ${who}` : `⭐ Tanınan hesap Instagram'dan yazdı: ${who}`;
+      const link = username ? `https://instagram.com/${username}` : "https://www.instagram.com/direct/inbox/";
+      await alertFurkan(co.id, title, `${tags ? tags + "\n" : ""}${kind === "comment" ? "Yorum" : "Mesaj"}: ${text.slice(0, 300)}`, link).catch(() => null);
+    }
     // Hizmet seçimi düğmeleri (ManyChat \"ask_service\" = 1 ise hızlı cevap düğmeleriyle gönderir)
     const askService = /\[SECENEK\]/.test(reply) && kind === "dm";
     reply = reply.replace(/[ \t]*\[SECENEK\][ \t]*/g, "").replace(/ +\n/g, "\n").trim();

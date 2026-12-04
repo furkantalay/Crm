@@ -1,4 +1,4 @@
-/* CRM servis çalışanı: telefon/masaüstü bildirimleri (Web Push). v3: önemli bildirimler kapanmaz, güçlü titreşim. */
+/* CRM servis çalışanı: telefon/masaüstü bildirimleri (Web Push). v4: dokununca doğru sayfa. v3: önemli bildirimler kapanmaz, güçlü titreşim. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -32,7 +32,10 @@ self.addEventListener("notificationclick", (event) => {
     for (const c of all) {
       if (new URL(c.url).origin === self.location.origin) {
         await c.focus();
-        if ("navigate" in c) { try { await c.navigate(url); } catch {} }
+        // navigate() yalnız kontrol edilen pencerede çalışır; olmazsa sayfaya mesajla yönlendir
+        let ok = false;
+        if ("navigate" in c) { try { ok = !!(await c.navigate(url)); } catch {} }
+        if (!ok) c.postMessage({ type: "navigate", url });
         return;
       }
     }

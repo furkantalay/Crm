@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     if (body.kind === "notification") {
       const [n] = await db(`notifications?id=eq.${id}&select=user_id,title,body,link,sticky,kind`);
       if (!n) return json({ skipped: true });
-      return json(await sendTo([n.user_id], { title: n.title, body: n.body ?? "", url: n.link ?? "/bildirimler", tag: n.sticky ? "sabah" : `n${id}`, sticky: n.sticky, kind: n.kind }));
+      return json(await sendTo([n.user_id], { title: n.title, body: n.body ?? "", url: (n.kind === "rapor" || String(n.body ?? "").length > 200 || !n.link) ? `/bildirimler/${id}` : n.link, tag: n.sticky ? "sabah" : `n${id}`, sticky: n.sticky, kind: n.kind }));
     }
 
     if (body.kind === "chat") {

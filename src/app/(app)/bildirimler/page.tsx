@@ -26,7 +26,10 @@ export default async function NotificationsPage() {
       <div className="card divide-y divide-slate-100 p-0">
         {rows.map((n) => (
           <div key={n.id} className={`p-4 ${n.read_at ? "" : "bg-blue-50"}`}>
-            <p className="text-sm">{n.body ?? n.title}</p>
+            <Link href={`/bildirimler/${n.id}`} className="block hover:opacity-80">
+              <p className="text-sm font-medium">{n.title}</p>
+              {n.body && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-sm text-slate-700">{n.body}</p>}
+            </Link>
             <p className="mt-1 text-xs text-slate-500">{dateTime(n.created_at)}
               {n.customer_id && <> · <Link href={`/datalar/${n.customer_id}`} className="text-blue-700 hover:underline">Dataya git</Link></>}</p>
           </div>

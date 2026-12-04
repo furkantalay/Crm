@@ -32,6 +32,20 @@ export default function PushSetup({ userId, companyId }: { userId: string; compa
   const [msg, setMsg] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
 
+  // Bildirime dokununca servis çalışanı açık pencereye "şu sayfaya git" der
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; url?: string } | null;
+      if (d?.type === "navigate" && d.url) {
+        const u = new URL(d.url, window.location.origin);
+        if (u.origin === window.location.origin && u.href !== window.location.href) window.location.assign(u.href);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker.removeEventListener("message", onMsg);
+  }, []);
+
   useEffect(() => {
     (async () => {
       try { if (localStorage.getItem("push_hide") === "1") setHidden(true); } catch {}

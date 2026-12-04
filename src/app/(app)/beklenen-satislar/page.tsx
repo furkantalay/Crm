@@ -2,12 +2,19 @@ import Link from "next/link";
 import { getMe, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSellers } from "@/lib/data";
-import { dateTime, num, tl } from "@/lib/format";
+import { dateTime, num, tl, todayIst } from "@/lib/format";
 import ActionForm from "@/components/ActionForm";
 import { updateExpected } from "./actions";
 
 type SP = Promise<Record<string, string | undefined>>;
 const STATUS: Record<string, string> = { bekliyor: "Bekleniyor", ertelendi: "Ertelendi", vazgecti: "Vazgeçti", kazanildi: "Kazanıldı" };
+
+/** İstanbul bugününden n gün önceki tarih (YYYY-MM-DD) */
+function daysAgo(today: string, n: number) {
+  const d = new Date(today + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
 
 /** datetime-local girişine uygun İstanbul saati */
 function toLocalInput(v: string | null) {
@@ -42,6 +49,23 @@ export default async function ExpectedPage({ searchParams }: { searchParams: SP 
   }
   const active = rows.filter((r) => r.status !== "kazanildi");
   const won = rows.filter((r) => r.status === "kazanildi");
+  const today = todayIst();
+  const quick = [
+    { label: "Bugün", bas: today, bit: today },
+    { label: "Dün", bas: daysAgo(today, 1), bit: daysAgo(today, 1) },
+    { label: "2 gün önce", bas: daysAgo(today, 2), bit: daysAgo(today, 2) },
+    { label: "3 gün önce", bas: daysAgo(today, 3), bit: daysAgo(today, 3) },
+    { label: "Son 7 gün", bas: daysAgo(today, 6), bit: today },
+    { label: "Yarın", bas: daysAgo(today, -1), bit: daysAgo(today, -1) },
+  ];
+  const quickHref = (bas?: string, bit?: string) => {
+    const u = new URLSearchParams();
+    for (const k of ["q", "durum", "satisci"] as const) if (sp[k]) u.set(k, sp[k]!);
+    if (bas) u.set("bas", bas);
+    if (bit) u.set("bit", bit);
+    const qs = u.toString();
+    return qs ? `/beklenen-satislar?${qs}` : "/beklenen-satislar";
+  };
   const sum = (a: Row[]) => a.reduce((s, r) => s + Number(r.amount ?? 0), 0);
 
   return (
@@ -49,6 +73,14 @@ export default async function ExpectedPage({ searchParams }: { searchParams: SP 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Beklenen Satışlar</h1>
         <Link href="/datalar" className="btn-light">Datalardan Beklenen Satış Ekle</Link>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {quick.map((c) => (
+          <Link key={c.label} href={quickHref(c.bas, c.bit)}
+                className={sp.bas === c.bas && sp.bit === c.bit ? "btn" : "btn-light"}>{c.label}</Link>
+        ))}
+        <Link href={quickHref()} className={!sp.bas && !sp.bit ? "btn" : "btn-light"}>Tüm tarihler</Link>
       </div>
 
       <form className="card grid grid-cols-2 gap-3 md:grid-cols-6" action="/beklenen-satislar">

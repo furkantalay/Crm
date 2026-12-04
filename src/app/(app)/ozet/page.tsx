@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { LEAVE_LABEL } from "@/lib/leaves";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, num, tl, todayIst } from "@/lib/format";
 
 type SP = Promise<Record<string, string | undefined>>;
-type Seller = { name: string; leads: number; notes: number; talk_min: number; calls_out: number; sales_sum: number; active_min: number; sales_count: number };
+type Seller = { name: string; izin?: string | null; leads: number; notes: number; talk_min: number; calls_out: number; sales_sum: number; active_min: number; sales_count: number };
 type S = { day: string; sellers: Seller[]; month_sum: number; new_leads: number; sales_sum: number; links_paid: number; not_called: number;
   late_alerts: number; missed_open: number; sales_count: number };
 
@@ -25,7 +26,7 @@ export default async function SummaryPage({ searchParams }: { searchParams: SP }
     if (s.not_called) flags.push(`${s.not_called} yeni data hiç aranmadı`);
     if (s.late_alerts) flags.push(`${s.late_alerts} data 15 dakikadan geç arandı ya da hiç aranmadı`);
     if (s.missed_open) flags.push(`${s.missed_open} numaradan gelen cevapsız aramaya geri dönülmedi`);
-    s.sellers.forEach((x) => { if (!x.sales_count && !x.notes && !x.calls_out) flags.push(`${x.name}: hiç kayıt yok (not, arama, satış)`); });
+    s.sellers.forEach((x) => { if (!x.izin && !x.sales_count && !x.notes && !x.calls_out) flags.push(`${x.name}: hiç kayıt yok (not, arama, satış)`); });
   }
 
   return (
@@ -66,7 +67,7 @@ export default async function SummaryPage({ searchParams }: { searchParams: SP }
               <tbody className="divide-y divide-slate-100">
                 {s.sellers.map((x) => (
                   <tr key={x.name}>
-                    <td className="td font-medium">{x.name}</td>
+                    <td className="td font-medium">{x.name}{x.izin && <span className="pill ml-2 !bg-sky-100 !text-sky-800">{LEAVE_LABEL[x.izin] ?? "İzinli"}</span>}</td>
                     <td className="td whitespace-nowrap">{x.sales_count}{x.sales_count ? ` · ${tl(x.sales_sum)}` : ""}</td>
                     <td className="td">{x.calls_out}</td>
                     <td className="td">{x.talk_min ? dur(x.talk_min) : "—"}</td>

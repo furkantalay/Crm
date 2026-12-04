@@ -5,6 +5,7 @@ import { roleLabel, tl, todayIst } from "@/lib/format";
 import AutoRefresh from "@/components/AutoRefresh";
 import { ago, appState, duration, gapCls, statusOf, timeIst, type TeamRow } from "@/lib/team";
 import { callDur } from "@/lib/calls";
+import { LEAVE_LABEL } from "@/lib/leaves";
 
 type SP = Promise<Record<string, string | undefined>>;
 
@@ -17,7 +18,11 @@ export default async function TeamPage({ searchParams }: { searchParams: SP }) {
   const isToday = day === today;
   const roleFilter = sp.rol ?? "satisci";
 
-  const { data, error } = await supabase.rpc("team_activity", { p_day: day });
+  const [{ data, error }, { data: lv }] = await Promise.all([
+    supabase.rpc("team_activity", { p_day: day }),
+    supabase.from("staff_leaves").select("user_id, kind").eq("is_active", true).lte("day_from", day).gte("day_to", day),
+  ]);
+  const leaveOf = new Map(((lv ?? []) as { user_id: string; kind: string }[]).map((l) => [l.user_id, l.kind]));
   const now = Date.now();
   let rows = ((data ?? []) as TeamRow[]).filter((r) => roleFilter === "hepsi" || r.role === roleFilter);
   const withStatus = rows.map((r) => ({ r, s: statusOf(r, now) }));
@@ -81,6 +86,7 @@ export default async function TeamPage({ searchParams }: { searchParams: SP }) {
               <tr key={r.user_id} className="hover:bg-slate-50">
                 <td className="td">
                   <Link href={`/ekip/${r.user_id}?gun=${day}`} className="font-medium text-blue-700 hover:underline">{r.full_name}</Link>
+                  {leaveOf.has(r.user_id) && <div className="mt-0.5"><span className="pill !bg-sky-100 !text-sky-800">{LEAVE_LABEL[leaveOf.get(r.user_id)!]}</span></div>}
                   {roleFilter === "hepsi" && <div className="text-xs text-slate-500">{roleLabel[r.role]}</div>}
                   {isToday && (() => { const a = appState(r, now); return <div className={`text-xs ${a.cls}`}>{a.label}</div>; })()}
                 </td>

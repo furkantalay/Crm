@@ -1,0 +1,1 @@
+-- 0120 staff_leaves: table + leave_kind/on_full_leave; speed_alerts, call_app_watch, pick_lead_owner, task_reminders skip people on leave; daily_summary/send_daily_summaries/eod_advice_context show leave. Applied via MCP.

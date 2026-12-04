@@ -13,6 +13,9 @@ type Row = { user_id: string; full_name: string; receives_leads: boolean; online
 export default async function DistributionPage() {
   const me = await requireRole(["admin", "yonetici"]);
   const supabase = await createClient();
+  const { data: lvToday } = await supabase.from("staff_leaves").select("user_id").eq("is_active", true).in("kind", ["izin", "rapor", "mazeret"])
+    .lte("day_from", new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10)).gte("day_to", new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10));
+  const onLeave = new Set(((lvToday ?? []) as { user_id: string }[]).map((l) => l.user_id));
   const todayStart = new Date(`${todayIst()}T00:00:00+03:00`).toISOString();
   const weekAgo = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
   const [{ data: state, error }, { data: co }, { data: lastRow }, { data: recent }, { data: speedRows }] = await Promise.all([
@@ -83,7 +86,7 @@ export default async function DistributionPage() {
           <tbody className="divide-y divide-slate-100">
             {active.map((r) => (
               <tr key={r.user_id}>
-                <td className="td font-medium">{r.full_name}</td>
+                <td className="td font-medium">{r.full_name}{onLeave.has(r.user_id) && <span className="pill ml-2 !bg-sky-100 !text-sky-800">izinli · data gitmez</span>}</td>
                 <td className="td">{r.online ? <span className="pill bg-green-100 text-green-800">CRM&apos;de</span> : <span className="pill">çevrimdışı</span>}</td>
                 <td className="td">{r.conv != null ? `%${r.conv}` : "—"} <span className="text-xs text-slate-500">({num(r.sales_180)}/{num(r.leads_180)})</span></td>
                 <td className="td">{Number(r.weight).toFixed(2)}</td>

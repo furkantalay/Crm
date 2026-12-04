@@ -23,6 +23,9 @@ export default async function PoolPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const page = Math.max(Number(sp.s) || 1, 1);
   const supabase = await createClient();
+  const { data: lvToday } = await supabase.from("staff_leaves").select("user_id").eq("is_active", true).in("kind", ["izin", "rapor", "mazeret"])
+    .lte("day_from", new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10)).gte("day_to", new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10));
+  const onLeave = new Set(((lvToday ?? []) as { user_id: string }[]).map((l) => l.user_id));
   const filters = {
     p_source: sp.kaynak || null, p_owner: sp.onceki || null, p_type: sp.tip || null,
     p_from: sp.bas || null, p_to: sp.bit || null, p_q: sp.q || null, p_order: sp.sira || "yeni",
@@ -88,7 +91,7 @@ export default async function PoolPage({ searchParams }: { searchParams: SP }) {
           </p>
           <div className="flex flex-wrap gap-3">
             {active.map((p) => (
-              <label key={p.id} className="flex items-center gap-1"><input type="checkbox" name="seller" value={p.id} /> {p.full_name}</label>
+              <label key={p.id} className={`flex items-center gap-1 ${onLeave.has(p.id) ? "text-slate-400" : ""}`}><input type="checkbox" name="seller" value={p.id} /> {p.full_name}{onLeave.has(p.id) && <span className="text-xs text-sky-700"> (izinli)</span>}</label>
             ))}
           </div>
           <div className="flex items-end gap-2">

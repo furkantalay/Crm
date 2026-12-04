@@ -1,0 +1,1 @@
+-- 0113 analist_private_chat: applied via MCP. analist_owner(); chat_can_read/write and chat_dm limit analist chats to the analist and the owner (settings.analist_owner).

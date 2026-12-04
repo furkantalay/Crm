@@ -23,15 +23,18 @@ export default async function ChatPage({ searchParams }: { searchParams: SP }) {
   const me = await getMe();
   const manager = me.role === "admin" || me.role === "yonetici";
   const supabase = await createClient();
+  // Analist (hayalet yönetici) yalnız sahibiyle (Furkan) yazışır; başka kimse onu listede görmez
+  const { data: owner } = await supabase.rpc("analist_owner");
   const [{ data: roomsRaw }, { data: people }] = await Promise.all([
     supabase.rpc("chat_my_rooms"),
-    // Analist yalnızca admin ile yazışır
     (me.role === "analist"
-      ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).eq("role", "admin").neq("id", me.id)
+      ? supabase.from("profiles").select("id, full_name, role").eq("id", owner ?? "00000000-0000-0000-0000-000000000000")
       : me.role === "satisci"
         // satışçılar birbirine yazamaz: yalnız yönetim/datacı listelenir
         ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).in("role", ["admin", "yonetici", "dataci"]).neq("id", me.id)
-        : supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id)).order("full_name"),
+        : me.id === owner
+          ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("id", me.id)
+          : supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("role", "analist").neq("id", me.id)).order("full_name"),
   ]);
   const rooms = (roomsRaw ?? []) as Room[];
   let roomId = Number(sp.oda) || 0;

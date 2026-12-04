@@ -44,7 +44,7 @@ export async function setExpenseAccess(_: S, f: FormData): Promise<S> {
   const supabase = await createClient();
   const { error } = f.get("op") === "remove"
     ? await supabase.from("expense_access").delete().eq("company_id", me.company_id).eq("user_id", userId)
-    : await supabase.from("expense_access").upsert({ company_id: me.company_id, user_id: userId, added_by: me.id });
+    : await supabase.from("expense_access").upsert({ company_id: me.company_id, user_id: userId, added_by: me.id }, { onConflict: "user_id" });
   if (error) return { error: error.message };
   revalidatePath("/harcamalar");
   return { ok: "Güncellendi." };

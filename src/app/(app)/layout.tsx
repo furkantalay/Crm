@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { can, getMe } from "@/lib/auth";
+import { can, canExpenses, getMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dateTime, statusLabel, todayIst } from "@/lib/format";
 import NavLinks from "@/components/NavLinks";
@@ -20,7 +20,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     supabase.from("morning_briefs").select("id, items").eq("user_id", me.id).eq("day", todayIst()).is("acked_at", null).maybeSingle(),
   ]);
   const { data: liveBrief } = brief ? await supabase.rpc("my_brief_items") : { data: null };
-  const chatUnread = ((chatRooms ?? []) as { unread: number }[]).reduce((t, r) => t + (r.unread || 0), 0);
+  const expenses = await canExpenses();
+  const chatUnread =((chatRooms ?? []) as { unread: number }[]).reduce((t, r) => t + (r.unread || 0), 0);
 
   const r = me.role;
   const staff = r !== "satisci";
@@ -50,6 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/dekontlar", label: "🧾 Dekontlar", show: viewer },
     { href: "/odeme-onay", label: "🟠 Ödeme onayları", show: viewer },
     { href: "/faturalar", label: "🧾 Faturalar", show: manager || r === "dataci" || analyst },
+    { href: "/harcamalar", label: "💸 Şirket Harcamaları", show: expenses },
     { href: "/aramalar", label: "Aramalar", show: true },
     { href: "/beklenen-satislar", label: "Beklenen Satışlar", show: true },
     { href: "/toplantilar", label: "Toplantı Planı", show: true },

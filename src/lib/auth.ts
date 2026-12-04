@@ -67,5 +67,18 @@ export async function requirePerm(perm: Perm): Promise<Me> {
   return me;
 }
 
-export const isStaff = (role: Role) => role !== "satisci";
+/** Şirket harcamaları: admin + admin'in Harcamalar ekranından eklediği kişiler (expense_access). */
+export const canExpenses = cache(async (): Promise<boolean> => {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("can_see_expenses");
+  return data === true;
+});
+
+export async function requireExpenses(): Promise<Me> {
+  const me = await getMe();
+  if (!(await canExpenses())) redirect("/");
+  return me;
+}
+
+export const isStaff =(role: Role) => role !== "satisci";
 export const canManage = (role: Role) => role === "admin" || role === "yonetici";

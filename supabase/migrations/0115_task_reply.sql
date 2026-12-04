@@ -1,0 +1,1 @@
+-- 0115 task_reply (görevi veren cevap yazar, kişiye bildirim) + 0116 task_last_reply / morning_brief_items kendi cevaplarını saymaz. Applied via MCP.

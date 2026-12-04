@@ -3,7 +3,7 @@ import ActionForm from "@/components/ActionForm";
 export type Task = {
   id: number; title: string; details: string | null; due_at: string | null; status: string; done_at: string | null;
   done_note: string | null; remind_count: number; created_at: string; created_by: string; assignee: string | null;
-  nag_minutes?: number | null; updates?: { at: string; note: string; until?: string }[] | null; snooze_until?: string | null; confirmed_at?: string | null;
+  nag_minutes?: number | null; updates?: { at: string; note: string; until?: string; by?: string }[] | null; snooze_until?: string | null; confirmed_at?: string | null;
   verify_status?: string | null; verify?: { ozet?: string } | null;
   creator?: { full_name: string } | null; person?: { full_name: string } | null;
 };
@@ -11,8 +11,8 @@ type Act = (s: { ok?: string; error?: string } | null, f: FormData) => Promise<{
 
 const fmt = (d: string) => new Date(d).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default function TaskList({ tasks, action, report, confirm, asAssignee, meId, showPerson, showCreator, empty }: {
-  tasks: Task[]; action: Act; report?: Act; confirm?: Act; asAssignee?: boolean; meId?: string;
+export default function TaskList({ tasks, action, report, confirm, reply, asAssignee, meId, showPerson, showCreator, empty }: {
+  tasks: Task[]; action: Act; report?: Act; confirm?: Act; reply?: Act; asAssignee?: boolean; meId?: string;
   showPerson?: boolean; showCreator?: boolean; empty?: string;
 }) {
   if (!tasks.length) return <p className="p-4 text-sm text-slate-500">{empty ?? "Kayıt yok."}</p>;
@@ -23,7 +23,7 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
         const late = t.status === "acik" && t.due_at && new Date(t.due_at).getTime() < now;
         // Başkasının verdiği iş: alan kişi açıklama yazmadan kapatamaz, iptal edemez.
         const fromOther = !!asAssignee && !!meId && t.created_by !== meId;
-        const updates = (t.updates ?? []).slice(-5).reverse();
+        const updates = (t.updates ?? []).slice(-8);
         const delegated = !!t.assignee && t.assignee !== t.created_by;
         const awaiting = t.status === "yapildi" && delegated && !t.confirmed_at;
         return (
@@ -90,10 +90,26 @@ export default function TaskList({ tasks, action, report, confirm, asAssignee, m
             )}
             {updates.length > 0 && (
               <ul className="mt-2 space-y-1 rounded-lg border-l-4 border-blue-400 bg-blue-50 px-3 py-2 text-sm text-slate-800">
-                {updates.map((u, i) => (
-                  <li key={i}><span className="text-xs text-slate-500">💬 {showPerson && t.person?.full_name ? `${t.person.full_name} · ` : ""}{fmt(u.at)}</span> {u.note}{u.until ? <span className="ml-1 text-xs font-medium text-sky-700">⏸ {u.until.split("-").reverse().join(".")}</span> : null}</li>
-                ))}
+                {updates.map((u, i) => {
+                  const mineSide = u.by === "veren";
+                  const who = mineSide
+                    ? (asAssignee ? t.creator?.full_name ?? "Görevi veren" : "Siz")
+                    : (asAssignee ? "Siz" : t.person?.full_name ?? "");
+                  return (
+                    <li key={i} className={mineSide ? "ml-6 rounded-md bg-white/70 px-2 py-1" : ""}>
+                      <span className={`text-xs ${mineSide ? "font-medium text-indigo-700" : "text-slate-500"}`}>{mineSide ? "↪️" : "💬"} {who ? `${who} · ` : ""}{fmt(u.at)}</span> {u.note}
+                      {u.until ? <span className="ml-1 text-xs font-medium text-sky-700">⏸ {u.until.split("-").reverse().join(".")}</span> : null}
+                    </li>
+                  );
+                })}
               </ul>
+            )}
+
+            {reply && delegated && !fromOther && t.status !== "iptal" && !(t.status === "yapildi" && t.confirmed_at) && (
+              <ActionForm action={reply} submitLabel="↪️ Cevapla" className="mt-2 flex items-start gap-2">
+                <input type="hidden" name="id" value={t.id} />
+                <input name="note" required maxLength={2000} placeholder={`${t.person?.full_name ?? "Kişiye"} cevap yaz… (bildirim gider)`} className="input flex-1 py-1.5 text-sm" />
+              </ActionForm>
             )}
 
             {t.status === "acik" && fromOther && (

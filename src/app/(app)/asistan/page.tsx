@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import VoiceNote from "@/components/VoiceNote";
 import AutoRefresh from "@/components/AutoRefresh";
 import TaskList, { type Task } from "@/components/TaskList";
-import { assistantAdd, confirmTask, setTaskStatus } from "./actions";
+import { assistantAdd, confirmTask, replyTask, setTaskStatus } from "./actions";
 
 const SEL = "id, title, details, due_at, status, done_at, done_note, remind_count, nag_minutes, updates, snooze_until, confirmed_at, verify, verify_status, created_at, created_by, assignee, person:profiles!assignee(full_name)";
 
@@ -40,7 +40,7 @@ export default async function AssistantPage() {
 
       <div className="card p-0">
         <h2 className="p-4 pb-0 text-lg font-semibold">👥 Ekibe verdiklerim ({team.length}){late ? <span className="ml-2 text-sm text-red-600">{late} gecikmiş</span> : null}{toConfirm ? <span className="ml-2 text-sm text-amber-700">{toConfirm} teyit bekliyor</span> : null}</h2>
-        <TaskList tasks={team} action={setTaskStatus} confirm={confirmTask} showPerson empty="Ekipte bekleyen iş yok." />
+        <TaskList tasks={team} action={setTaskStatus} confirm={confirmTask} reply={replyTask} meId={me.id} showPerson empty="Ekipte bekleyen iş yok." />
       </div>
 
       <div className="card p-0">

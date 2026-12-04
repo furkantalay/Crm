@@ -1,0 +1,1 @@
+-- 0119 expense_payment_prim_watch: payment_method, card_name, category, prim_flag + trigger company_expense_prim_watch (prim gibi görünen gideri settings.expense_watch / ad_payment_boss kişisine bildirir). Applied via MCP.

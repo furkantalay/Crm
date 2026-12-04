@@ -8,7 +8,11 @@ import { addExpense, removeExpense, setExpenseAccess } from "./actions";
 type Row = {
   id: number; kind: "gider" | "gelir"; amount: number; description: string; spent_on: string;
   created_at: string; created_by: string; creator: { full_name: string } | null;
+  payment_method: string | null; card_name: string | null; category: string | null; prim_flag: boolean;
 };
+
+const PM: Record<string, string> = { nakit: "💵 Nakit", kart: "💳 Kart", havale: "🏦 Havale/EFT", diger: "Diğer" };
+const CAT: Record<string, string> = { genel: "Genel gider", prim: "Personel primi / ödül", maas: "Maaş / avans", kira_fatura: "Kira / fatura", reklam: "Reklam", mutfak: "Ofis mutfak", diger: "Diğer" };
 
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const shift = (ym: string, d: number) => {
@@ -27,15 +31,20 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const isAdmin = me.role === "admin";
   const supabase = await createClient();
 
-  const [{ data }, access, people] = await Promise.all([
+  const [{ data }, access, people, { data: cardRows }] = await Promise.all([
     supabase.from("company_expenses")
-      .select("id, kind, amount, description, spent_on, created_at, created_by, creator:profiles!created_by(full_name)")
+      .select("id, kind, amount, description, spent_on, created_at, created_by, payment_method, card_name, category, prim_flag, creator:profiles!created_by(full_name)")
       .eq("is_active", true).gte("spent_on", `${ay}-01`).lt("spent_on", `${shift(ay, 1)}-01`)
       .order("spent_on", { ascending: false }).order("id", { ascending: false }),
     isAdmin ? supabase.from("expense_access").select("user_id, user:profiles!user_id(full_name)") : Promise.resolve({ data: null }),
     isAdmin ? supabase.from("profiles").select("id, full_name, role").eq("is_active", true).neq("role", "admin").order("full_name") : Promise.resolve({ data: null }),
+    supabase.from("company_expenses").select("card_name").eq("is_active", true).not("card_name", "is", null).order("id", { ascending: false }).limit(200),
   ]);
-  const rows = (data ?? []) as unknown as Row[];
+  const cards = [...new Set(((cardRows ?? []) as { card_name: string }[]).map((c) => c.card_name))].slice(0, 20);
+  const allRows = (data ?? []) as unknown as Row[];
+  const prims = allRows.filter((r) => r.prim_flag && r.kind === "gider");
+  const primTotal = prims.reduce((t, r) => t + Number(r.amount), 0);
+  const rows = sp.prim === "1" ? prims : allRows;
   const gider = rows.filter((r) => r.kind === "gider").reduce((t, r) => t + Number(r.amount), 0);
   const gelir = rows.filter((r) => r.kind === "gelir").reduce((t, r) => t + Number(r.amount), 0);
 
@@ -67,24 +76,47 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       {/* Hızlı giriş */}
       <div className="card">
-        <ActionForm action={addExpense} submitLabel="Kaydet" className="grid gap-3 sm:grid-cols-[auto_9rem_1fr_10rem_auto] sm:items-end">
-          <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            <label className="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-red-600 has-[:checked]:text-white">
-              <input type="radio" name="kind" value="gider" defaultChecked className="sr-only" />Harcama
+        <ActionForm action={addExpense} submitLabel="Kaydet" className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-[auto_9rem_1fr_10rem] sm:items-end">
+            <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+              <label className="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-red-600 has-[:checked]:text-white">
+                <input type="radio" name="kind" value="gider" defaultChecked className="sr-only" />Harcama
+              </label>
+              <label className="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-green-600 has-[:checked]:text-white">
+                <input type="radio" name="kind" value="gelir" className="sr-only" />Gelen para
+              </label>
+            </div>
+            <label className="text-sm">Tutar (₺)
+              <input name="amount" inputMode="decimal" required placeholder="0,00" className="input" />
             </label>
-            <label className="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-green-600 has-[:checked]:text-white">
-              <input type="radio" name="kind" value="gelir" className="sr-only" />Gelen para
+            <label className="text-sm">Açıklama
+              <input name="description" required maxLength={300} placeholder="Örn. ofis kirası, kırtasiye, Ayşe'ye prim" className="input" />
+            </label>
+            <label className="text-sm">Tarih
+              <input type="date" name="spent_on" defaultValue={ay === thisMonth ? today : `${ay}-01`} max={today} className="input" />
             </label>
           </div>
-          <label className="text-sm">Tutar (₺)
-            <input name="amount" inputMode="decimal" required placeholder="0,00" className="input" />
-          </label>
-          <label className="text-sm">Açıklama
-            <input name="description" required maxLength={300} placeholder="Örn. ofis kirası, kırtasiye, gider ortağı payı" className="input" />
-          </label>
-          <label className="text-sm">Tarih
-            <input type="date" name="spent_on" defaultValue={ay === thisMonth ? today : `${ay}-01`} max={today} className="input" />
-          </label>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
+            <label className="text-sm">Ne için?
+              <select name="category" defaultValue="genel" className="input">
+                {Object.entries(CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+            <div className="text-sm">Ödeme yöntemi
+              <div className="mt-1 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+                {(["nakit", "kart", "havale"] as const).map((k) => (
+                  <label key={k} className="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-slate-900 has-[:checked]:text-white">
+                    <input type="radio" name="payment_method" value={k} className="peer sr-only" />{PM[k]}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <label className="text-sm">Hangi kart? <span className="text-slate-400">(kartla ödendiyse)</span>
+              <input name="card_name" list="expense-cards" maxLength={80} placeholder="Örn. Garanti şirket kartı" className="input" />
+              <datalist id="expense-cards">{cards.map((c) => <option key={c} value={c} />)}</datalist>
+            </label>
+          </div>
+          <p className="text-xs text-slate-500">Gelen parada ödeme yöntemi isteğe bağlı. Harcamada nakit / kart / havale seçmek zorunlu.</p>
         </ActionForm>
       </div>
 
@@ -96,10 +128,26 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           <div className={`text-2xl font-bold ${gelir - gider < 0 ? "text-red-700" : "text-green-700"}`}>{tl(gelir - gider)}</div></div>
       </div>
 
+      {isAdmin && prims.length > 0 && (
+        <div className="card border-l-4 border-amber-500 bg-amber-50">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <b>⚠️ Bu ay prim / personel ödemesi gibi görünen {prims.length} kayıt · {tl(primTotal)}</b>
+            {sp.prim === "1"
+              ? <Link href={`/harcamalar?ay=${ay}`} className="btn-light py-1 text-sm">Tümünü göster</Link>
+              : <Link href={`/harcamalar?ay=${ay}&prim=1`} className="btn-light py-1 text-sm">Sadece bunları göster</Link>}
+          </div>
+          <ul className="mt-2 space-y-1 text-sm">
+            {prims.slice(0, 8).map((r) => (
+              <li key={r.id}>{date(r.spent_on)} · <b>{tl(Number(r.amount))}</b> · {r.description} · <span className="text-slate-600">{r.creator?.full_name}{r.payment_method ? ` · ${PM[r.payment_method]}${r.card_name ? ` (${r.card_name})` : ""}` : ""}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Liste */}
       <div className="card p-0">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <b>{label(ay)} kayıtları ({rows.length})</b>
+          <b>{label(ay)} kayıtları ({rows.length}){sp.prim === "1" ? " · yalnız prim" : ""}</b>
           {rows.length > 0 && <a href={`/harcamalar/csv?ay=${ay}`} className="btn-light py-1 text-sm">⬇️ Ay sonu raporu (Excel)</a>}
         </div>
         {rows.length ? (
@@ -108,7 +156,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
                 <span className="w-20 text-sm text-slate-500">{date(r.spent_on)}</span>
                 <span className={`pill ${r.kind === "gelir" ? "!bg-green-100 !text-green-800" : "!bg-red-100 !text-red-800"}`}>{r.kind === "gelir" ? "Gelen" : "Harcama"}</span>
-                <span className="min-w-0 flex-1">{r.description}</span>
+                <span className="min-w-0 flex-1">{r.prim_flag && isAdmin ? "⚠️ " : ""}{r.description}
+                  <span className="block text-xs text-slate-500">
+                    {[r.category ? CAT[r.category] : null, r.payment_method ? PM[r.payment_method] + (r.card_name ? ` · ${r.card_name}` : "") : null].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
                 <span className="text-xs text-slate-500" title={dateTime(r.created_at)}>{r.creator?.full_name}</span>
                 <b className={`w-32 text-right ${r.kind === "gelir" ? "text-green-700" : "text-red-700"}`}>{r.kind === "gelir" ? "+" : "−"}{tl(Number(r.amount))}</b>
                 {(r.created_by === me.id || isAdmin) && (

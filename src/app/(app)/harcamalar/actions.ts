@@ -17,9 +17,17 @@ export async function addExpense(_: S, f: FormData): Promise<S> {
   if (!amount || amount <= 0) return { error: "Tutarı yazın." };
   if (!description) return { error: "Açıklamayı yazın." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Tarih geçersiz." };
+  const pm = formStr(f, "payment_method");
+  const payment_method = pm && ["nakit", "kart", "havale", "diger"].includes(pm) ? pm : null;
+  if (kind === "gider" && !payment_method) return { error: "Ödeme yöntemini seçin (nakit / kart / havale)." };
+  const card_name = payment_method === "kart" ? (formStr(f, "card_name")?.slice(0, 80) ?? null) : null;
+  if (payment_method === "kart" && !card_name) return { error: "Hangi kartla ödendiğini yazın." };
+  const cat = formStr(f, "category");
+  const category = cat && ["genel", "prim", "maas", "kira_fatura", "reklam", "mutfak", "diger"].includes(cat) ? cat : null;
   const supabase = await createClient();
   const { error } = await supabase.from("company_expenses").insert({
     company_id: me.company_id, kind, amount, description, spent_on: day, created_by: me.id,
+    payment_method, card_name, category: kind === "gider" ? category : null,
   });
   if (error) return { error: error.message };
   revalidatePath("/harcamalar");

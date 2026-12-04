@@ -67,7 +67,7 @@ Detaylı bilgi için bizi arayın, yardımcı olmaya çalışalım size ☺️
 Ya da numaranızı bırakın, [GERİ ARAMA ZAMANI] biz sizi arayalım.
 
 Bu arada hangi hizmetimiz hakkında bilgi almak istersiniz? 👇
-- Son soruyu sorduğunda mesajın EN SONUNA (yapay zekâ notundan da sonra) [SECENEK] yaz; kişiye seçim düğmeleri gider (Meta reklamcılığı, Instagram pazarlama, GEO, Uygulamalı yapay zekâ, Reklam yönetimi). Seçenekleri ayrıca yazma.
+- Son soruyu sorduğunda mesajın EN SONUNA [SECENEK] yaz; kişiye seçim düğmeleri gider (Meta reklamcılığı, Instagram pazarlama, GEO, Uygulamalı yapay zekâ, Reklam yönetimi). Seçenekleri ayrıca yazma.
 - İsim yoksa "Merhaba," ile başla. Konuşmanın devamındaysa selamı atla.
 - Kişi hangi eğitimi/hizmeti istediğini zaten söylediyse ya da daha önce seçtiyse son soruyu ve [SECENEK]'i ekleme. [SECENEK]'i bir konuşmada en fazla bir kez kullan.
 - Mesai dışıysa "bizi arayın" yerine "mesai saatlerimizde bizi arayın" de.
@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
         + (firstContact
           ? ` İlk mesaj: bu ad gerçek bir kişi adıysa ilk ismini kullanarak tam olarak "[İsim] Hanım merhaba" ya da "[İsim] Bey merhaba" diye başla (ör. Esra → "Esra Hanım merhaba", Tolga Kargı → "Tolga Bey merhaba", Melda → "Melda Hanım merhaba"). Türkçe isimlerin cinsiyetini bilirsin; isim gerçekten iki cinsiyete de verilebiliyorsa, ad bir işletme/marka ya da takma adsa (ör. "beko", "Pervin Güzellik Lounge", "status_nails_beauty") sadece "Merhaba" de.`
           : " Konuşma devam ediyor: tekrar selam verme; gerekirse \"[İsim] Hanım/Bey\" diye hitap edebilirsin."),
-      firstContact ? "Bu kişiyle ilk yazışma: mesajın sonuna ayrı bir satırda kısaca \"(Bu mesaj Furkan'ın yapay zekâ ikizinden 🤖)\" ekle." : "",
+      "Mesajın sonuna yapay zekâ / bot notu ya da imza EKLEME (önceki mesajlarda varsa bile). Kimse sormadıkça bot olduğundan bahsetme; biri bot mu, gerçek kişi mi diye sorarsa dürüstçe Dijital Bir Adam'ın yapay zekâ asistanı olduğunu söyle.",
       phone ? `Kişi bu mesajda telefon numarasını verdi; teşekkür et ve tam olarak şöyle söyle: "${when} sizi arayıp detaylı bilgi vereceğiz." ("ekibim arayacak" deme, "biz" dilini kullan); numarayı tekrar yazma.` : "",
       th?.customer_id && !phone ? "Bu kişinin numarası zaten ekipte; tekrar numara isteme." : "",
       "Mesaj bir işbirliği, sponsorluk, reklam/tanıtım teklifi, ortaklık, röportaj ya da davet ise cevabın EN SONUNA ayrı satırda [ISBIRLIGI] yaz (kişiye görünmez). Eğitim ya da reklam yönetimi hizmeti almak isteyen müşteri için yazma.",
@@ -214,6 +214,7 @@ Deno.serve(async (req) => {
     // Hizmet seçimi düğmeleri (ManyChat \"ask_service\" = 1 ise hızlı cevap düğmeleriyle gönderir)
     const askService = /\[SECENEK\]/.test(reply) && kind === "dm";
     reply = reply.replace(/[ \t]*\[SECENEK\][ \t]*/g, "").replace(/ +\n/g, "\n").trim();
+    reply = reply.replace(/\(?\s*Bu mesaj Furkan'ın yapay zek[âa] ikizinden[^)\n]*\)?/gi, "").replace(/\n{3,}/g, "\n\n").trim();
     reply = reply.replace(/\*\*/g, "").slice(0, 950);
     if (reply) await db("ig_messages", { method: "POST", body: JSON.stringify({ subscriber_id: sub, role: "assistant", kind, content: reply }) });
     return json({ reply, public_reply: publicReply, lead, ask_service: askService ? "1" : "0" });

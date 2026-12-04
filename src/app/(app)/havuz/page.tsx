@@ -15,7 +15,7 @@ type Row = {
 };
 type Summary = { toplam: number; kaynak: Record<string, number>; yas: Record<string, number>; onceki: { ad: string; n: number }[] };
 
-const KAYNAK: Record<string, string> = { ayrilan: "Ayrılan satışçı", excel: "Excel arşivi", atanmamis: "Atanmamış (yeni gelenler)" };
+const KAYNAK: Record<string, string> = { instagram: "📸 INSTAGRAM", ayrilan: "Ayrılan satışçı", excel: "Excel arşivi", atanmamis: "Atanmamış (yeni gelenler)" };
 const PAGE = 100;
 
 export default async function PoolPage({ searchParams }: { searchParams: SP }) {
@@ -52,7 +52,7 @@ export default async function PoolPage({ searchParams }: { searchParams: SP }) {
         satın almamış dataları kendiliğinden havuza düşer. Dağıtılan her dataya &ldquo;havuzdan atandı, önceki sahibi&rdquo; notu eklenir.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <div className="card"><div className="text-sm text-slate-500">Havuzda</div><div className="text-2xl font-bold">{s.toplam.toLocaleString("tr-TR")}</div></div>
         {Object.entries(KAYNAK).map(([k, l]) => (
           <Link key={k} href={qs({ kaynak: k, s: undefined })} className="card hover:ring-2 hover:ring-blue-200">

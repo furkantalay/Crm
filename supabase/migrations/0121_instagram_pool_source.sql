@@ -1,0 +1,1 @@
+-- 0121 instagram_pool_source: data_type 'INSTAGRAM', ig_lead_ingest never auto-assigns, havuz source 'instagram', trigger ig_message_to_crm adds later DM messages as notes. Applied via MCP.

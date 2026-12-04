@@ -1,0 +1,1 @@
+-- 0114 havuz_analist: applied via MCP. havuz_assign / havuz_return_prev allow role analist; visible actor recorded as analist_owner().

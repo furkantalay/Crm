@@ -9,7 +9,7 @@ type S = { ok?: string; error?: string } | null;
 const str = (f: FormData, k: string) => (String(f.get(k) ?? "").trim() || null);
 
 export async function distributePool(_: S, f: FormData): Promise<S> {
-  await requireRole(["admin", "yonetici", "dataci"]);
+  await requireRole(["admin", "yonetici", "dataci", "analist"]);
   const supabase = await createClient();
   const prevMode = f.get("mode") === "prev";
   const sellers = f.getAll("seller").map(String).filter(Boolean);

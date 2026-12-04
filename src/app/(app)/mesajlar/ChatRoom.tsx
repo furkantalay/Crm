@@ -190,8 +190,10 @@ export default function ChatRoom({ roomId, companyId, meId, canWrite, initial, n
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
             <button type="button" onClick={() => fileRef.current?.click()} title="Fotoğraf gönder" aria-label="Fotoğraf gönder"
                     className="rounded-lg border border-slate-300 px-3 text-lg hover:bg-slate-50" disabled={sending}>📷</button>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1} placeholder={pending ? "Açıklama ekleyin (isteğe bağlı)…" : "Mesaj yazın…"}
-                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); } }}
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={Math.min(Math.max(text.split("\n").length, 1), 6)}
+                      placeholder={pending ? "Açıklama ekleyin (isteğe bağlı)…" : "Mesaj yazın…"} enterKeyHint="enter"
+                      // Enter / "Geç" alt satıra geçer; göndermek için Gönder butonu (bilgisayarda Ctrl/Cmd+Enter)
+                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(e); } }}
                       onPaste={(e) => { const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); pick(f); } }}
                       className="input flex-1 resize-none" maxLength={4000} />
             <button className="btn" disabled={sending || (!text.trim() && !pending)}>{sending ? "Gönderiliyor…" : "Gönder"}</button>

@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
     if (/\[SESSIZ\]/.test(reply)) { reply = ""; publicReply = ""; }
     // Hizmet seçimi düğmeleri (ManyChat \"ask_service\" = 1 ise hızlı cevap düğmeleriyle gönderir)
     const askService = /\[SECENEK\]/.test(reply) && kind === "dm";
-    reply = reply.replace(/\s*\[SECENEK\]\s*/g, " ").replace(/ +\n/g, "\n").trim();
+    reply = reply.replace(/[ \t]*\[SECENEK\][ \t]*/g, "").replace(/ +\n/g, "\n").trim();
     reply = reply.replace(/\*\*/g, "").slice(0, 950);
     if (reply) await db("ig_messages", { method: "POST", body: JSON.stringify({ subscriber_id: sub, role: "assistant", kind, content: reply }) });
     return json({ reply, public_reply: publicReply, lead, ask_service: askService ? "1" : "0" });

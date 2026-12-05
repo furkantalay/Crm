@@ -28,7 +28,7 @@ export default async function AssistantPage() {
         <h1 className="text-3xl font-bold">🤖 Asistan</h1>
         <p className="text-slate-600">Aklına geleni yaz ya da söyle. Asistan işlere böler, ekipten birine aitse ona iletir, bitene kadar hatırlatır ve bittiğinde sana haber verir.</p>
       </div>
-      <div className="card">
+      <div className="card scroll-mt-24" data-focus>
         <VoiceNote action={assistantAdd} rows={4} submitLabel="✨ Asistana ver" pendingLabel="Asistan düzenliyor…" footer={null}
           placeholder={'Örn: "Pazartesi WhatsApp ana hattını yeni portföye bağlamaya devam edeceğim, önce Facebook sayfası ile Instagram bağlantısını kontrol et. Merve cuma akşamına kadar haftalık satış raporunu hazırlasın. Zeynep yarın 11\'de Ahmet Bey\'i arasın."'} />
       </div>

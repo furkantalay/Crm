@@ -122,7 +122,7 @@ export default function TwinChat() {
       {busy && <div className="text-sm text-slate-500">🧠 İkiz düşünüyor…</div>}
       {err && <div className="text-sm text-red-600">{err}</div>}
       <div ref={end} />
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+      <form className="flex gap-2" data-focus onSubmit={(e) => { e.preventDefault(); ask(); }}>
         <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={2} className="flex-1 rounded border p-2 text-sm" placeholder="Takipçilerinin sorabileceği bir soru yaz…"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }} />
         <button className="btn" disabled={busy || !q.trim()}>Sor</button>

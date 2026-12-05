@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTime, statusLabel, todayIst } from "@/lib/format";
 import NavLinks from "@/components/NavLinks";
 import IdleLogout from "@/components/IdleLogout";
+import PageFocus from "@/components/PageFocus";
 import NotificationWatcher from "@/components/NotificationWatcher";
 import PushSetup from "@/components/PushSetup";
 import MorningBrief, { type BriefItems } from "@/components/MorningBrief";
@@ -77,6 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       <IdleLogout minutes={logoutMinutes} />
+      <PageFocus />
       <NotificationWatcher meId={me.id} />
       <PushSetup userId={me.id} companyId={me.company_id} />
       <header className="bg-slate-900 text-white">

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { can, canExpenses, getMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -78,7 +79,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       <IdleLogout minutes={logoutMinutes} />
-      <PageFocus />
+      <Suspense fallback={null}><PageFocus /></Suspense>
       <NotificationWatcher meId={me.id} />
       <PushSetup userId={me.id} companyId={me.company_id} />
       <header className="bg-slate-900 text-white">

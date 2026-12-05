@@ -136,7 +136,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SP }) {
         </div>
 
         {/* Sağ: açık sohbet */}
-        <div className={`card overflow-hidden p-0 ${roomId ? "" : "hidden lg:block"}`}>
+        <div className={`card scroll-mt-2 overflow-hidden p-0 ${roomId ? "" : "hidden lg:block"}`} {...(roomId ? { "data-focus": "start" } : {})}>
           {roomId ? (
             <>
               <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">

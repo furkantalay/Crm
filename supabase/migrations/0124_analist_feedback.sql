@@ -1,0 +1,6 @@
+-- 0124: Analistten gelen işlerde (tasks.source='analist') satışçının dönüşü analist odasına (Furkan adına) düşer:
+--   * görev "yapıldı" / "iptal" → ✅/❌ + not
+--   * göreve not/ilerleme yazarsa → 💬
+--   * Furkan'ın ilettiği mesaja sohbetten cevap yazarsa (3 gün içinde) → 💬
+-- Uygulandı (MCP apply_migration "analist_feedback"): tr_name(), analist_room(), analist_task_feedback() + trg_analist_task_feedback,
+-- analist_chat_feedback() + trg_analist_chat_feedback. Tam SQL için Supabase migration geçmişine bakın.

@@ -1,0 +1,6 @@
+-- 0122: Günlük rapor bildirimleri analist (Fhurkan) rolüne de gider.
+-- Uygulandı (MCP, DO bloğu ile fonksiyon yaması):
+--   eod_advice_save, send_end_of_day_reports: "and owner_alerts" -> "and (owner_alerts or role = 'analist')"
+--   satisfaction_eod: "(role = 'admin' and owner_alerts) or role = 'analist'"
+--   send_daily_summaries: p.role in ('admin','yonetici','analist')
+-- Diğer owner_alerts uyarıları (ödeme, dekont, satış düzenleme vb.) değişmedi.
